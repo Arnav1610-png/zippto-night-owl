@@ -1,0 +1,129 @@
+"""Check the dashboard's numbers against the main tables, and test the chat and its safety limits.
+
+Run analysis/run_all.py first.
+"""
+import sys
+from datetime import date
+from pathlib import Path
+
+import duckdb
+
+ROOT = Path(__file__).parents[1]
+sys.path.insert(0, str(ROOT / "app"))
+import ask
+import metrics
+
+full = duckdb.connect(str(ROOT / "data" / "zippto.duckdb"), read_only=True)
+app = metrics.connect()
+ran = failed = 0
+
+
+def check(name, ok, note=""):
+    global ran, failed
+    ran += 1
+    failed += not ok
+    print(f"{'PASS' if ok else 'FAIL'}  {name}{note}")
+
+
+# 1. Filters: the same question asked of the main tables, with the SQL written out by hand.
+BASE = """
+    WITH chosen AS (
+        SELECT o.*, m.margin FROM orders o JOIN order_margin m USING (order_id)
+        JOIN experiment e ON e.customer_id = o.customer_id WHERE {0}
+    ), people AS (SELECT customer_id, count(*) AS n FROM chosen GROUP BY customer_id)
+    SELECT count(*), sum(gmv), avg(gmv), avg(margin),
+           (SELECT 100.0 * count(*) FILTER (WHERE n > 1) / count(*) FROM people),
+           100.0 * count(*) FILTER (WHERE delivered_minutes <= promised_minutes) / count(*)
+    FROM chosen"""
+since = {"since_launch": [True]}
+COMBINATIONS = [
+    ("since launch, no other filter", {}, "TRUE"),
+    ("Mumbai", {"city": ["Mumbai"]}, "o.city = 'Mumbai'"),
+    ("nights in Hyderabad and Gurugram", {"city": ["Hyderabad", "Gurugram"], "hour_band": ["00-04"]},
+     "o.city IN ('Hyderabad', 'Gurugram') AND o.order_hour < 4"),
+    ("control group, evenings", {"experiment_group": ["control"], "hour_band": ["17-22"]},
+     "e.experiment_group = 'control' AND o.order_hour BETWEEN 17 AND 21"),
+    ("week of 2 November, Bengaluru nights", {"week_start": [date(2026, 11, 2)], "city": ["Bengaluru"], "hour_band": ["00-04"]},
+     "o.order_date BETWEEN DATE '2026-11-02' AND DATE '2026-11-08' AND o.city = 'Bengaluru' AND o.is_night"),
+    ("free delivery, last two weeks, 2 bands", {"week_start": [date(2026, 11, 9), date(2026, 11, 16)],
+      "experiment_group": ["free_delivery"], "hour_band": ["00-04", "22-24"]},
+     "o.order_date >= DATE '2026-11-09' AND e.experiment_group = 'free_delivery' AND (o.order_hour < 4 OR o.order_hour >= 22)"),
+]
+for name, filters, sql in COMBINATIONS:
+    ours = list(metrics.headline(app, {**since, **filters}).values())
+    direct = full.execute(BASE.format(sql)).fetchone()
+    check(f"Filter: {name}", all(abs(float(a) - float(b)) < 0.005 for a, b in zip(ours, direct)), f" ({ours[0]:,} orders)")
+
+rows = app.execute("SELECT is_night, avg(margin) FROM orders WHERE since_launch GROUP BY 1").fetchall()
+check("Night and day margins match the report", {k: round(v, 2) for k, v in rows} == {True: -21.52, False: 97.17})
+
+parts = metrics.night_parts(app, since)
+check("Night bridge adds up to the margin", abs(sum(v for _, v in parts[:-1]) - parts[-1][1]) < 1e-6
+      and round(parts[-1][1], 2) == -21.52)
+
+# 2. The chat: 8 questions it should answer, 4 it should decline.
+ANSWERS = [
+    ("Which city loses the most money at night?", "Night margin per order by city", "Hyderabad"),
+    ("How many orders does each store need to break even?", "Orders each store needs per night to break even, at today's fees", "Bengaluru"),
+    ("Are night deliveries on time?", "On-time % by night and day", 80.31),
+    ("Did free delivery change day orders?", "Day orders per person, by experiment group", 3.454),
+    ("What is the refund rate at night?", "Refund rate by night and day", 2.72),
+    ("What is the average order value at night?", "Average order value by night and day", 475.08),
+    ("What share of orders are at night?", "Night share of orders", 16.89),
+    ("What is the night repeat rate?", "Night repeat rate", 85.72),
+]
+for question, title, expected in ANSWERS:
+    query, reason = ask.match(question)
+    ok = query is not None and query.title == title and expected in ask.run_select(app, query.sql).iloc[0].tolist()
+    check(f"Chat answers: {question}", ok, "" if ok else f" ({query.title if query else reason})")
+for question in ["How many orders came from Delhi?", "Will nights be profitable next year?",
+                 "Why do customers order at night?", "What do competitors charge?"]:
+    check(f"Chat declines: {question}", ask.match(question)[0] is None)
+for query in ask.QUERIES:
+    if not len(ask.run_select(app, query.sql)):
+        check(f"Query runs: {query.title}", False)
+
+# 3. The locked copy must refuse anything except one SELECT on its own tables.
+locked = ask.locked_copy()
+orders_file = (ROOT / "app" / "data" / "orders.parquet").as_posix()
+for name, sql in {
+    "deleting data": "DELETE FROM orders",
+    "two statements": "SELECT 1; DROP TABLE orders",
+    "reading a file": f"SELECT * FROM read_parquet('{orders_file}')",
+    "writing a file": "COPY orders TO 'stolen.csv'",
+    "changing settings": "SET enable_external_access = true",
+}.items():
+    try:
+        ask.run_select(locked, sql)
+        check(f"Chat refuses {name}", False)
+    except (ValueError, duckdb.Error):
+        check(f"Chat refuses {name}", True)
+check("Chat limits rows", len(ask.run_select(locked, "SELECT * FROM orders")) == ask.ROW_LIMIT)
+slow = "SELECT sum(a.gmv * b.gmv * c.gmv) FROM orders a, orders b, orders c"
+try:
+    ask.run_select(locked, slow)
+    check("Chat stops slow queries", False)
+except duckdb.Error:
+    check("Chat stops slow queries", True)
+
+# 4. The page itself: loads, reacts to a filter and answers a question without an error.
+from streamlit.testing.v1 import AppTest
+
+page = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=60).run()
+
+
+def shows(text):
+    return any(text in block.value for block in page.markdown)
+
+
+check("Page loads", not page.exception and shows("173,726"))
+page.multiselect(key="city").select("Mumbai").run()
+check("Page reacts to the city filter", not page.exception and shows("53,326"))
+page.text_input(key="question").set_value("How many orders came from Delhi?").run()
+check("Page declines a question it can't answer", not page.exception and any("can't answer" in box.value for box in page.info))
+page.button_group(key="refund_view").set_value("Refunds cost 100%").run()
+check("Refund choice changes the answer", not page.exception and any("every version" in h.value for h in page.subheader))
+page.button(key="clear").click().run()
+check("Clear button removes the filters", not page.exception and shows("173,726") and not page.multiselect(key="city").value)
+print(f"\nFinished: {ran - failed} of {ran} passed")
+sys.exit(1 if failed else 0)

@@ -1,0 +1,96 @@
+"""Every number on the Explore page. Each one is worked out again for the chosen filters."""
+from pathlib import Path
+
+import duckdb
+
+DATA = Path(__file__).parent / "data"
+BANDS = ["00-04", "04-06", "06-12", "12-17", "17-22", "22-24"]
+
+
+def connect():
+    con = duckdb.connect()
+    for name in ("orders", "store_nights", "people"):
+        con.execute(f"CREATE TABLE {name} AS SELECT * FROM read_parquet('{(DATA / f'{name}.parquet').as_posix()}')")
+    return con
+
+
+def where(filters):
+    """Turn {'city': ['Mumbai']} into SQL. An empty list means no filter on that column."""
+    parts, values = ["TRUE"], []
+    for column, chosen in filters.items():
+        if chosen:
+            parts.append(f"list_contains(?, {column})")
+            values.append(list(chosen))
+    return " AND ".join(parts), values
+
+
+def headline(con, filters):
+    """The six metrics. Ratios are totals divided by totals, never averages of averages."""
+    condition, values = where(filters)
+    row = con.execute(f"""
+        WITH chosen AS (SELECT * FROM orders WHERE {condition}),
+        customers AS (SELECT customer, count(*) AS n FROM chosen GROUP BY customer)
+        SELECT count(*), sum(gmv), avg(gmv), sum(margin) / count(*),
+               (SELECT 100.0 * count(*) FILTER (WHERE n >= 2) / count(*) FROM customers),
+               100.0 * avg(on_time::INT)
+        FROM chosen""", values).fetchone()
+    return dict(zip(["orders", "gmv", "aov", "margin", "repeat_rate", "on_time"], row))
+
+
+def by(con, filters, column):
+    condition, values = where(filters)
+    return con.execute(f"""
+        SELECT {column}, is_night, count(*) AS orders, sum(gmv) AS gmv, avg(gmv) AS aov,
+               avg(margin) AS margin, 100.0 * avg(on_time::INT) AS on_time
+        FROM orders WHERE {condition}
+        GROUP BY {column}, is_night ORDER BY {column}, is_night DESC""", values).df()
+
+
+def night_parts(con, filters):
+    """What an average night order brings in, what each cost takes, and what is left."""
+    condition, values = where(filters)
+    row = con.execute(f"""
+        SELECT avg(net_revenue), -avg(rider_cost), -avg(packaging), -avg(store_cost), avg(margin)
+        FROM orders WHERE {condition} AND is_night""", values).fetchone()
+    return list(zip(["Net revenue", "Rider", "Packaging", "Night store", "Left over"], row))
+
+
+def by_hour(con):
+    """Margin per order for every hour of the day since launch: the strip at the top of the page."""
+    rows = con.execute("""SELECT order_hour, avg(margin), count(*) FROM orders
+                          WHERE since_launch GROUP BY order_hour ORDER BY order_hour""").fetchall()
+    return {hour: (margin, orders) for hour, margin, orders in rows}
+
+
+def by_week(con, filters):
+    """The metrics week by week, for the small lines on the cards."""
+    condition, values = where(filters)
+    return con.execute(f"""
+        SELECT week_start, count(*) AS orders, sum(gmv) AS gmv, avg(gmv) AS aov, avg(margin) AS margin,
+               100.0 * avg(on_time::INT) AS on_time
+        FROM orders WHERE {condition} GROUP BY week_start ORDER BY week_start""", values).df()
+
+
+def stores(con, filters):
+    """One row per store, worst night margin first. Stores with no nights come last."""
+    condition, values = where(filters)
+    return con.execute(f"""
+        SELECT store_id, city, count(*) AS orders,
+               count(*) FILTER (WHERE is_night) / nullif(count(DISTINCT order_date) FILTER (WHERE is_night), 0)
+                   AS orders_per_night,
+               avg(margin) FILTER (WHERE is_night) AS night_margin,
+               avg(margin) FILTER (WHERE NOT is_night) AS day_margin,
+               100.0 * avg(on_time::INT) AS on_time
+        FROM orders WHERE {condition}
+        GROUP BY store_id, city ORDER BY night_margin NULLS LAST, store_id""", values).df()
+
+
+def nights(con, filters, store_id):
+    """One store, night by night."""
+    condition, values = where(filters)
+    return con.execute(f"""
+        SELECT order_date AS night, count(*) AS orders, sum(gmv) AS gmv,
+               sum(margin) + sum(store_cost) AS margin_before_store_cost,
+               sum(store_cost) AS store_cost, sum(margin) AS margin
+        FROM orders WHERE {condition} AND is_night AND store_id = ?
+        GROUP BY order_date ORDER BY order_date""", values + [store_id]).df()

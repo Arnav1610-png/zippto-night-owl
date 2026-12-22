@@ -21,3 +21,28 @@ What I asked, what came back, how we checked it, and real mistakes only.
 - **Came back:** `sql/01_clean.sql`, `sql/01_quality_checks.sql` and `docs/data_quality.md`.
 - **Checked by:** `tests/check_cleaning.py` (8 rules, all pass), a separate recount in pandas, and the reference numbers from the planning session. All three agree.
 - **Mistake: half the picture on promo codes.** Claude first told me the `NIGHT15` promo was an extra night cost the brief had missed. A fuller check showed day orders have a matching promo, `SAVE15`, used on about the same share of orders (18%), so promos do not set nights apart.
+
+## 22 December 2026, Stages 2 to 9
+
+- **Asked:** finish the whole build without stopping after each stage.
+- **Came back:** the margin tables, the 12 queries, the experiment analysis, the options, the forecast, the dashboard, the report and the memo. Claude wrote the code and drafted the text.
+- **Checked by:** `tests/check_margin.py`, `tests/reconcile.py` (43 of 43 match) and `tests/check_dashboard.py`. Every page of both PDFs was also checked by eye.
+- **Mistake: a chart coloured income as a loss.** The first report showed net revenue in red, the colour that means a loss everywhere else. Looking at the page images exposed it, and the chart was redrawn.
+- **Mistake: the chat failed on its own examples.** Two of the four example questions were declined because the chat did not know the words "need" and "change". The tests exposed it.
+- **Mistake: wording stronger than the evidence.** The first draft said free delivery "did not build a habit" and that a Mumbai trial "will settle it". The data can't prove either, so both were softened.
+- **Not tested:** the optional AI mode of the chat, because no API key was set up. The version without a key is tested.
+
+
+## 22 December 2026: chart ideas from another project
+
+- **Asked:** use anything helpful from the chart guide of my accounting dashboard, without overcomplicating things.
+- **Came back:** three ideas redrawn for this dashboard: a bridge showing where a night order's money goes, bars that start at the break-even point, and a shaded forecast range.
+- **Checked by:** `tests/check_dashboard.py`, which now also checks that the bridge adds up to the night margin, and by looking at the pages.
+
+## 22 December 2026: dashboard redesign
+
+- **Asked:** make the look and layout better, developing my taste instead of copying my older project. I chose the 24-hour strip and the night-blue top when Claude offered options.
+- **Came back:** an opening page with a verdict for each city, compact filters, night and day side by side on every card, stores that open when clicked, and phone layouts.
+- **Checked by:** pictures of every page at computer and phone width, `tests/check_dashboard.py`, and clicking through in a browser.
+- **Mistake: a test run that stopped early looked like a pass.** It showed 30 passes and no failures, but 2 checks had never run. The expected count exposed it. The script now prints how many checks finished.
+

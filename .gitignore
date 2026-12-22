@@ -12,3 +12,5 @@ ZIPPTO_BUILD_PROMPT_v2.md
 
 # Rebuilt by analysis/clean.py.
 data/*.duckdb*
+
+.claude/
