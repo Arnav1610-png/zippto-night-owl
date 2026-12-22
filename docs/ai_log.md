@@ -46,3 +46,9 @@ What I asked, what came back, how we checked it, and real mistakes only.
 - **Checked by:** pictures of every page at computer and phone width, `tests/check_dashboard.py`, and clicking through in a browser.
 - **Mistake: a test run that stopped early looked like a pass.** It showed 30 passes and no failures, but 2 checks had never run. The expected count exposed it. The script now prints how many checks finished.
 
+
+## 22 December 2026: going live
+
+- **Asked:** make the project public. I signed in to GitHub and Streamlit myself.
+- **Came back:** the commits, this public repo, and the live dashboard on Python 3.11, the version it was tested on.
+- **Checked by:** searching the full commit history for the raw data, private notes, keys and my email before uploading, then opening the live page signed out.

@@ -8,7 +8,7 @@ My submission for India AI Open, Round 2, Data Analyst (Build).
 4. **Recommendation:** charge everyone Rs 25, pause those two cities, keep Bengaluru, and give Mumbai a 4-week trial. That would have made about Rs 0.69 lakh.
 5. **The catch:** the cost sheet leaves out refunds. If they cost Zippto more than 58% of their value, even Bengaluru loses money.
 
-**Live dashboard:** link to be added when it goes live.
+**Live dashboard:** https://zippto-midnight-arnav.streamlit.app
 
 **Read:** [report](report/report.pdf) · [CFO memo](report/cfo_memo.pdf) · [12 answers](docs/answer_table.md) · [data quality](docs/data_quality.md) · [unit economics](docs/unit_economics.md) · [experiment](docs/experiment.md) · [options](docs/decision.md) · [habit and forecast](docs/habit_and_forecast.md) · [decisions](docs/decisions.md) · [AI log](docs/ai_log.md)
 
