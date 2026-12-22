@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+.streamlit/secrets.toml
+
+# My walkthrough notes stay on my computer.
+private/
+
+# Held back until I decide whether these should be public.
+*.zip
+data/raw/
+ZIPPTO_BUILD_PROMPT_v2.md
+
+# Rebuilt by analysis/clean.py.
+data/*.duckdb*
