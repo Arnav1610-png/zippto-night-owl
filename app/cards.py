@@ -10,6 +10,7 @@ STYLE = """
 .block-container {max-width: 1160px; padding-top: 0; padding-bottom: 4rem;}
 [data-testid="stHeader"] {background: transparent;}
 [data-testid="stHeader"] button, [data-testid="stHeader"] a, [data-testid="stHeader"] span {color: #8FA6C4 !important;}
+[data-testid="stToolbarActionButtonIcon"] {filter: invert(0.65);}
 h3 {padding-top: 0 !important;}
 /* The band fills the window's width without making the page scroll sideways. */
 .hero {background: %(deep)s; box-shadow: 0 0 0 100vmax %(deep)s; clip-path: inset(0 -100vmax); color: #FFFFFF;
