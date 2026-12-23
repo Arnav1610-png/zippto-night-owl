@@ -1,0 +1,23 @@
+# Streamlit puts a free app to sleep after 12 hours without a visit.
+# This opens the dashboard every 6 hours until 31 January 2027, then does nothing.
+name: Keep the dashboard awake
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: pip install playwright==1.66.1 && playwright install --with-deps chromium
+      - run: python .github/keep_awake.py
