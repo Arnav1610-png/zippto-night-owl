@@ -11,7 +11,7 @@ WITH before_launch AS (
         count(*) FILTER (WHERE NOT is_night) AS day_orders,
         -- Before store cost: the Rs 2,300 is paid whether or not this person orders.
         sum(margin + store_cost) FILTER (WHERE is_night) AS night_margin,
-        sum(refund_margin_lost) FILTER (WHERE is_night) AS night_refund_margin_lost,
+        sum(discount) FILTER (WHERE is_night) AS night_discount,
         sum(refund_amount) FILTER (WHERE is_night) AS night_refund_amount,
         sum(margin) FILTER (WHERE NOT is_night) AS day_margin
     FROM order_margin GROUP BY customer_id
@@ -25,7 +25,7 @@ SELECT
     coalesce(a.night_orders, 0) AS night_orders,
     coalesce(a.day_orders, 0) AS day_orders,
     coalesce(a.night_margin, 0)::DOUBLE AS night_margin,
-    coalesce(a.night_refund_margin_lost, 0)::DOUBLE AS night_refund_margin_lost,
+    coalesce(a.night_discount, 0)::DOUBLE AS night_discount,
     coalesce(a.night_refund_amount, 0)::DOUBLE AS night_refund_amount,
     coalesce(a.day_margin, 0)::DOUBLE AS day_margin
 FROM experiment e

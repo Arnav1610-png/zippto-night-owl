@@ -54,8 +54,10 @@ def lakh(value):
 
 VERDICTS = [("Bengaluru", "Keep", "good"), ("Mumbai", "4-week trial", ""),
             ("Gurugram", "Pause", "bad"), ("Hyderabad", "Pause", "bad")]
-REFUND_VIEWS = {"Official": "Nothing (cost sheet)", "Refunds cost 22%": "22% of its value",
-                "Refunds cost 100%": "All of its value"}
+# (cost of a refund, share of a discount Zippto pays) -> the view worked out in analysis/decision.py
+COST_VIEWS = {("Nothing", "22%"): "Official", ("22%", "22%"): "Refunds cost 22%", ("All of it", "22%"): "Refunds cost 100%",
+              ("Nothing", "All of it"): "Zippto pays all discounts", ("22%", "All of it"): "All discounts, refunds cost 22%",
+              ("All of it", "All of it"): "All discounts, refunds cost 100%"}
 
 
 def answer_page(r):
@@ -75,34 +77,42 @@ def answer_page(r):
     st.caption("Orders are per store. The black mark is the number that covers a store's costs. "
                "Money is the city's night margin over 8 weeks. Estimates come from the control group, who always paid.")
 
-    limit = d["options"]["refund_limit"]
+    refund, discount, trial = d["refund_limit"], d["discount_limit"], d["break_even"]
     left, right = st.columns([1.2, 1])
     with left.container(border=True, height="stretch"):
         heading = st.empty()
-        view = st.segmented_control("What does a refund cost Zippto?", list(REFUND_VIEWS), default="Official",
-                                    required=True, format_func=REFUND_VIEWS.get, key="refund_view")
-        o = d["options"][view]
+        c = st.columns(2)
+        refund_cost = c[0].segmented_control("Refund value Zippto loses", ["Nothing", "22%", "All of it"], default="Nothing",
+                                             required=True, key="refund_cost")
+        discount_cost = c[1].segmented_control("Share of discounts Zippto pays", ["22%", "All of it"], default="22%",
+                                               required=True, key="discount_cost")
+        o = d["options"][COST_VIEWS[refund_cost, discount_cost]]
         if o["C"][1] > 0:
             heading.subheader("Charging everyone and pausing two cities turns the loss into a small gain")
-        elif o["Bengaluru only"][0] > 0:
-            heading.subheader("With refunds at 22%, Bengaluru still gains but Mumbai drags the pair towards zero")
+        elif o["Bengaluru only"][1] > 0:
+            heading.subheader("On these costs, Bengaluru still gains but Mumbai drags the pair towards zero")
+        elif o["Bengaluru only"][2] > 0:
+            heading.subheader("On these costs, even Bengaluru alone only about breaks even")
         else:
-            heading.subheader("If refunds cost their full value, every version of night delivery loses money")
+            heading.subheader("On these costs, every version of night delivery loses money")
         st.plotly_chart(charts.options([
             ("Keep as is", *o["A"]), ("All 4 cities, all pay", *o["B"]),
             ("Bengaluru + Mumbai, all pay", *o["C"]), ("Bengaluru only, all pay", *o["Bengaluru only"]),
             ("Stop all nights", *o["D"])]), width="stretch", config={"displayModeBar": False})
-        st.caption("Night margin over the same 8 weeks. Lines show the 95% range.")
+        st.caption("Night margin over the same 8 weeks. Lines show the 95% range. The first choice in each row is the cost sheet's own rule.")
     with right.container(border=True, height="stretch"):
         st.subheader("What would change this answer")
         st.markdown(
             f"- **Refunds.** The cost sheet leaves them out. Bengaluru stays ahead until they cost "
-            f"{100 * limit['Bengaluru only']:.0f}% of their value. With Mumbai, the limit is {100 * limit['C']:.0f}%.\n"
-            f"- **Mumbai's trial.** It is expected to land just below its break-even. If either city averages fewer than 38 orders per "
-            f"store each night from 4 to 31 January 2027, pause it.\n"
+            f"{100 * refund['Bengaluru only']:.0f}% of their value. With Mumbai, the limit is {100 * refund['C']:.0f}%.\n"
+            f"- **Discounts.** The cost sheet counts only 22% of each one. Bengaluru stays ahead until Zippto pays "
+            f"{100 * discount['Bengaluru only']:.0f}% of them. With Mumbai, the limit is {100 * discount['C']:.0f}%.\n"
+            f"- **Mumbai's trial.** It has about a {100 * trial['Mumbai']['trial_chance']:.0f}% chance of passing. If it averages fewer than "
+            f"{trial['Mumbai']['needed']:.1f} orders per store each night from 4 to 31 January 2027, pause it. "
+            f"The same rule applies to Bengaluru at {trial['Bengaluru']['needed']:.1f}.\n"
             f"- **Store costs.** Pausing pays only if at least "
             f"{100 * max(d['break_even'][c]['saving_needed'] for c in ('Gurugram', 'Hyderabad')):.0f}% of the night store cost really goes away.\n"
-            f"- **Day orders.** We assume they don't fall when nights stop. No city has tested that yet.")
+            f"- **Day orders.** They didn't fall when nights began, so we assume they won't change if nights stop. No city has tested that.")
 
     weekly = [sum(f["weekly"][c][str(w)] for c in f["weekly"]) for w in range(1, 9)]
     predicted = [sum(f["forecast"][c][str(w)] for c in f["forecast"]) for w in range(9, 13)]
@@ -275,6 +285,8 @@ def experiment_page(r):
             f"- **Same buyers, more orders.** Orders per night buyer rose from {x['per_buyer']['control']:.2f} to {x['per_buyer']['free']:.2f}. "
             "The share of people who tried nights did not clearly change.\n"
             f"- **It earned less.** Each person offered it brought in {rupees(-x['margin']['diff'], 2)} less, before store cost.\n"
+            f"- **Early buyers didn't stay longer.** Of people who ordered in the first 2 weeks, {100 * x['still_in_week_8']['free']:.0f}% of the "
+            f"free group ordered in week 8, against {100 * x['still_in_week_8']['control']:.0f}% of the control group. That gap could be chance.\n"
             "- **Days did not clearly rise.** A wider habit should show up there too.\n"
             "- **Not proven either way.** Nobody has lost the offer yet. Charging everyone will be the real test.")
     with st.expander("See all the numbers"):
@@ -348,7 +360,7 @@ day = metrics.headline(database().cursor(), {"since_launch": [True], "is_night":
 st.markdown(cards.STYLE + cards.hero(
     "Is midnight delivery worth it?",
     f"Only in the right cities, and only for a fee. In its first 8 weeks, midnight-to-4 AM delivery lost <b>{lakh(-as_is['A'][0])}</b>. "
-    f"Charging everyone and keeping just Bengaluru and Mumbai would have made about <b>{lakh(as_is['C'][0])}</b> instead, before counting refunds.",
+    f"Charging everyone and keeping just Bengaluru and Mumbai would have made about <b>{lakh(as_is['C'][0])}</b> instead, on the company's own cost sheet.",
     metrics.by_hour(database().cursor()),
     f"Night orders lose {rupees(-night['margin'], 2)} each", f"Day orders earn {rupees(day['margin'], 2)} each"), unsafe_allow_html=True)
 pages = st.tabs(["The answer", "Explore", "Experiment", "Ask the data"])

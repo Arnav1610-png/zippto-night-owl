@@ -35,7 +35,7 @@ FROM orders o
 JOIN experiment e USING (customer_id)
 LEFT JOIN order_margin m USING (order_id)
 LEFT JOIN before_launch b USING (order_id)
-ORDER BY o.city, o.store_id, o.order_date;
+ORDER BY o.city, o.store_id, o.order_date, o.order_id;
 
 COPY app_orders TO 'app/data/orders.parquet' (FORMAT parquet, COMPRESSION zstd);
 COPY (SELECT store_id, city, night, orders, store_cost FROM store_nights ORDER BY ALL)

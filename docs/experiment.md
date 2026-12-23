@@ -46,6 +46,41 @@ Trend test: each week, the gap between the groups shrinks by 0.00337 night order
 | Day orders per person | 3.454 | 3.421 | 0.033 | -0.026 to 0.091 | 0.275 |
 | Day margin per person | 336.55 | 331.54 | 5.01 | -1.07 to 11.09 | 0.106 |
 
+## Did early night buyers stay?
+
+2,872 people in the free group and 2,361 in the control group ordered at night in the first 2 weeks.
+
+| Of those people | Free delivery | Control | Difference | 95% interval | p |
+|---|---:|---:|---:|---:|---:|
+| Ordered at night in week 8, % | 31.2 | 33.3 | -2.1 | -4.6 to 0.5 | 0.107 |
+| Share of weeks 3 to 8 with a night order, % | 32.8 | 31.1 | 1.7 | 0.7 to 2.7 | < 0.001 |
+
+This is weaker than the main test. Free delivery brought in more early buyers, so the two sets of people are not alike.
+
+## Does it work better for some people?
+
+| Group | People | Lift in night orders, % | 95% interval | Margin per person, free minus control |
+|---|---:|---:|---:|---:|
+| Bengaluru | 14,374 | 10.7 | 3.0 to 19.0 | -12.85 |
+| Gurugram | 7,527 | 21.9 | 10.1 to 34.9 | -10.43 |
+| Hyderabad | 7,458 | 10.5 | -0.2 to 22.3 | -14.23 |
+| Mumbai | 12,641 | 18.1 | 9.4 to 27.5 | -12.26 |
+| 0 orders before launch | 5,756 | 30.1 | 15.8 to 46.1 | -8.19 |
+| 1-2 orders before | 14,164 | 10.5 | 2.6 to 18.9 | -13.42 |
+| 3-5 orders before | 13,527 | 11.1 | 3.1 to 19.7 | -13.76 |
+| 6 or more before | 8,553 | 18.8 | 8.3 to 30.2 | -11.83 |
+
+The lifts do not clearly differ between cities (p = 0.32) or by orders before launch (p = 0.08). Free delivery lost margin in every group.
+
+## Did nights take orders from the day?
+
+| Orders per day, all cities | 8 weeks before | 8 weeks after | p |
+|---|---:|---:|---:|
+| Day orders (04:00 to midnight) | 2,558 | 2,578 | 0.04 |
+| Late evening (22:00 to midnight) | 259 | 262 | 0.45 |
+
+Day orders did not fall when nights began, so night orders look new, not moved. The small rise is not a sign of a night habit: it came from people who never ordered at night (see `habit_and_forecast.md`). There is no city without nights to compare with, so other changes over the same weeks can't be ruled out.
+
 ## Could this be wrong?
 
 - **Eight weeks is short.** The lift was still falling in week 8, so the long-run effect is unknown.

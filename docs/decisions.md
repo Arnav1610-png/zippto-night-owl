@@ -31,3 +31,17 @@ Refund rows are stamped 6 hours after the order, so some refunds fall after laun
 - **Who decided:** Claude proposed it. Arnav approved it on 22 December 2026.
 - **Effect:** about Rs 69,344 made over the same 8 weeks, instead of Rs 631,513 lost, before counting refunds (`decision.md`).
 
+## 5. When to stop the 4-week trial
+
+- **Option A:** 38 orders per store-night for both cities. This was the first version: Mumbai's break-even, 37.1, rounded up.
+- **Option B:** each city's own break-even, 37.1 in Mumbai and 37.2 in Bengaluru.
+- **Picked:** B, chosen by Arnav on 23 December 2026. Under A, a Mumbai that covered its costs could still be shut down.
+- **Effect:** Mumbai's chance of passing is about 36% under B. Under A it was about 14%.
+
+## 6. How much of refunds and discounts to count
+
+- **Option A:** follow the cost sheet, which leaves out refunds and counts only 22% of each discount.
+- **Option B:** count refunds and discounts in full.
+- **Picked:** A for every headline number, because `questions.md` says to use the cost sheet. B is shown beside it, because it can change the answer.
+- **Effect:** if Zippto pays its discounts in full, Bengaluru and Mumbai together go from Rs 69,344 made to Rs 80,931 lost, and Bengaluru alone from Rs 75,430 made to Rs 4,908 lost (`decision.md`).
+

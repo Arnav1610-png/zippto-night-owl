@@ -104,6 +104,35 @@ def run(con):
     # 5. Did free nights change day orders? This is the fair test of a wider habit.
     r["day_orders"] = compare(free.day_orders, control.day_orders)
     r["day_margin"] = compare(free.day_margin, control.day_margin)
+
+    # 6. Did early night buyers stay? This is descriptive, not a fair test: free delivery
+    # brought in more early buyers, so the two sets of people are not alike.
+    early = con.execute(Path("sql/06_retention.sql").read_text(encoding="utf-8")).df()
+    is_free = early.experiment_group == "free_delivery"
+    r["early_buyers"] = {"free": int(is_free.sum()), "control": int((~is_free).sum())}
+    r["later_weeks"] = compare(early.later_weeks[is_free], early.later_weeks[~is_free])
+    r["still_in_week_8"] = compare(early.ordered_in_week_8[is_free], early.ordered_in_week_8[~is_free])
+
+    # 7. Does the offer work better for some people?
+    users["before"] = np.select([users.pre_orders == 0, users.pre_orders <= 2, users.pre_orders <= 5],
+                                ["0 orders before launch", "1-2 orders before", "3-5 orders before"], "6 or more before")
+    r["segments"], r["segments_differ"] = [], {}
+    for column in ("city", "before"):
+        for name, rows in users.groupby(column):
+            f, c = (rows[rows.experiment_group == g] for g in ("free_delivery", "control"))
+            r["segments"].append({"name": name, "people": len(rows), **lift(f.night_orders, c.night_orders),
+                                  "margin": f.night_margin.mean() - c.night_margin.mean()})
+        model = smf.ols(f"night_orders ~ free * C({column})",
+                        users.assign(free=(users.experiment_group == "free_delivery").astype(int))).fit(cov_type="HC1")
+        extra = [name for name in model.params.index if name.startswith("free:")]
+        r["segments_differ"][column] = float(model.f_test(", ".join(f"{name} = 0" for name in extra)).pvalue)
+
+    # 8. Did nights just move orders from the day? Compare daily totals before and after launch.
+    days = con.execute(Path("sql/06_day_orders.sql").read_text(encoding="utf-8")).df()
+    after = days.since_launch
+    r["days_after_launch"] = {k: {"after": days[k][after].mean(), "before": days[k][~after].mean(),
+                                  "p": stats.ttest_ind(days[k][after], days[k][~after], equal_var=False).pvalue}
+                              for k in ("day_orders", "late_evening_orders")}
     return r
 
 
@@ -167,6 +196,26 @@ def main():
         "| Result | Free delivery | Control | Difference | 95% interval | p |", "|---|---:|---:|---:|---:|---:|",
         row("Day orders per person", r["day_orders"], 3, adjusted=False),
         row("Day margin per person", r["day_margin"], 2, adjusted=False), "",
+        "## Did early night buyers stay?", "",
+        f"{r['early_buyers']['free']:,} people in the free group and {r['early_buyers']['control']:,} in the control group ordered at night "
+        "in the first 2 weeks.", "",
+        "| Of those people | Free delivery | Control | Difference | 95% interval | p |", "|---|---:|---:|---:|---:|---:|",
+        row("Ordered at night in week 8, %", r["still_in_week_8"], 1, 100, adjusted=False),
+        row("Share of weeks 3 to 8 with a night order, %", r["later_weeks"], 1, 100, adjusted=False), "",
+        "This is weaker than the main test. Free delivery brought in more early buyers, so the two sets of people are not alike.", "",
+        "## Does it work better for some people?", "",
+        "| Group | People | Lift in night orders, % | 95% interval | Margin per person, free minus control |", "|---|---:|---:|---:|---:|",
+        *[f"| {x['name']} | {x['people']:,} | {x['lift']:.1f} | {x['low']:.1f} to {x['high']:.1f} | {x['margin']:.2f} |" for x in r["segments"]], "",
+        f"The lifts do not clearly differ between cities (p = {r['segments_differ']['city']:.2f}) or by orders before launch "
+        f"(p = {r['segments_differ']['before']:.2f}). Free delivery lost margin in every group.", "",
+        "## Did nights take orders from the day?", "",
+        "| Orders per day, all cities | 8 weeks before | 8 weeks after | p |", "|---|---:|---:|---:|",
+        *[f"| {name} | {x['before']:,.0f} | {x['after']:,.0f} | {x['p']:.2f} |" for name, x in
+          (("Day orders (04:00 to midnight)", r["days_after_launch"]["day_orders"]),
+           ("Late evening (22:00 to midnight)", r["days_after_launch"]["late_evening_orders"]))], "",
+        "Day orders did not fall when nights began, so night orders look new, not moved. The small rise is not a sign of a night habit: "
+        "it came from people who never ordered at night (see `habit_and_forecast.md`). There is no city without nights to compare with, "
+        "so other changes over the same weeks can't be ruled out.", "",
         "## Could this be wrong?", "",
         "- **Eight weeks is short.** The lift was still falling in week 8, so the long-run effect is unknown.",
         "- **We don't know who saw the offer.** The data shows who was assigned free delivery, not who noticed it. "
