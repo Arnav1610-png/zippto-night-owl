@@ -62,4 +62,4 @@ What I asked, what came back, how we checked it, and real mistakes only.
 - **Mistake: a stop rule that would close a city covering its costs.** Claude rounded Mumbai's break-even of 37.1 up to 38. Working out the chance of passing exposed it.
 - **Mistake: wrong advice about the live app.** Claude said one visit a day would keep it awake. Streamlit's limit is 12 hours, and the app was asleep when checked.
 - **Mistake: one city's number used for two.** The text said Gurugram and Hyderabad both need about 38 orders. Hyderabad needs 36.
-
+- **Mistake: an update broke the live page for a few minutes.** The app kept the old results in memory while running the new code, so the first page showed an error. Opening the live link after the update exposed it. The app now reloads its data whenever a data file changes.

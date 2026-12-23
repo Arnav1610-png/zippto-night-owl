@@ -1,6 +1,5 @@
 """Zippto at night: the public dashboard. Run with: streamlit run app/streamlit_app.py"""
 import json
-from pathlib import Path
 
 import duckdb
 import streamlit as st
@@ -17,24 +16,37 @@ AI_LIMIT_TOTAL = 200  # until the app restarts, across all visitors
 st.set_page_config(page_title="Zippto at night", layout="wide", initial_sidebar_state="collapsed")
 
 
-@st.cache_resource
-def database():
+def data_version():
+    """Changes when any data file changes, so an update never mixes new code with old data."""
+    return max(file.stat().st_mtime_ns for file in metrics.DATA.iterdir())
+
+
+@st.cache_resource(max_entries=1)
+def load_database(version):
     return metrics.connect()
 
 
-@st.cache_resource
-def chat_database():
+@st.cache_resource(max_entries=1)
+def load_chat_database(version):
     return ask.locked_copy()
+
+
+@st.cache_data(max_entries=1)
+def load_results(version):
+    return json.loads((metrics.DATA / "results.json").read_text(encoding="utf-8"))
+
+
+def database():
+    return load_database(data_version())
+
+
+def chat_database():
+    return load_chat_database(data_version())
 
 
 @st.cache_resource
 def ai_usage():
     return {"count": 0}
-
-
-@st.cache_data
-def results():
-    return json.loads((Path(__file__).parent / "data" / "results.json").read_text(encoding="utf-8"))
 
 
 def panel(title, fig, note=None):
@@ -353,7 +365,7 @@ def ask_page():
         st.caption("Covers orders since launch, 28 September to 22 November 2026, unless the query says otherwise.")
 
 
-r = results()
+r = load_results(data_version())
 as_is = r["decision"]["options"]["Official"]
 night = metrics.headline(database().cursor(), {"since_launch": [True], "is_night": [True]})
 day = metrics.headline(database().cursor(), {"since_launch": [True], "is_night": [False]})
