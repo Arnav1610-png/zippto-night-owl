@@ -79,7 +79,8 @@ def main():
     x, d, f = results["experiment"], results["decision"], results["forecast"]
     official = d["options"]["Official"]
     refund_22, refund_100 = d["options"]["Refunds cost 22%"], d["options"]["Refunds cost 100%"]
-    even, limit = d["break_even"], d["options"]["refund_limit"]
+    even, limit, discount_limit = d["break_even"], d["refund_limit"], d["discount_limit"]
+    all_discounts = d["options"]["Zippto pays all discounts"]
 
     def rows(sql):
         return con.execute(sql).fetchall()
@@ -90,8 +91,6 @@ def main():
         FROM order_margin GROUP BY is_night ORDER BY is_night DESC""")
     checks = con.execute((ROOT / "sql/01_quality_checks.sql").read_text(encoding="utf-8")).fetchall()
     as_is, plan = official["A"][0], official["C"]
-    needed_max = max(even[c]["needed"] for c in ("Bengaluru", "Mumbai"))
-    trigger = int(needed_max) + 1  # the first whole number of orders that covers the cost
 
     # Numbers typed into the text below, each with the query that gives it.
     typed = {
@@ -161,7 +160,7 @@ Nights lost {lakh(-as_is)} over 8 weeks.</li>
 <li><b>Free delivery shows no sign of building a habit.</b> It lifted night orders by {x['lift']['lift']:.1f}% overall, but the lift fell from
 {x['weekly'][0]['lift']:.1f}% in week 1 to zero in week 8. It brought no clear rise in new night buyers or in day orders.</li>
 <li><b>Two cities are far too quiet.</b> Gurugram and Hyderabad get about {even['Gurugram']['expected']:.0f} orders per store each night
-if everyone pays. They need about {even['Gurugram']['needed']:.0f}.</li>
+if everyone pays. They need {even['Hyderabad']['needed']:.0f} to {even['Gurugram']['needed']:.0f}.</li>
 </ul>
 <h3>What I recommend</h3>
 <ol>
@@ -173,8 +172,9 @@ if everyone pays. They need about {even['Gurugram']['needed']:.0f}.</li>
 <p>Over the same 8 weeks, this plan would have made about {lakh(plan[0])} instead of losing {lakh(-as_is)}, using the cost
 sheet as given (95% range: {lakh(plan[1])} to {lakh(plan[2])}).</p>
 <h3>What could change this</h3>
-<p>The cost sheet does not count refunds. If a refund costs Zippto more than {100 * limit['Bengaluru only']:.0f}% of its value, even
-Bengaluru loses money at night, and stopping everywhere is the better choice. Finance should settle that number first.</p>
+<p>The cost sheet leaves out refunds, and it counts only 22% of each discount as a cost. If refunds cost Zippto more than
+{100 * limit['Bengaluru only']:.0f}% of their value, or if Zippto pays for its discounts in full, even Bengaluru stops making money at night.
+Stopping everywhere is then the safer choice. Finance should settle both numbers first.</p>
 </section>
 
 <section>
@@ -182,21 +182,23 @@ Bengaluru loses money at night, and stopping everywhere is the better choice. Fi
 <p>Each option covers the same 56 nights. "Everyone pays" uses the control group, a random half of customers who paid the fee
 all along, and scales their results up to everyone in the city. The dots show night margin over 8 weeks, and the lines its 95% range.</p>
 {chart(options_chart, 330)}
-{table(["Option", "Cost sheet", "Refunds cost 22%", "Refunds cost 100%"],
-       [[name, *(rupees(v[key][0]) for v in (official, refund_22, refund_100))] for name, key in
+{table(["Option", "Cost sheet", "Refunds cost 22%", "Refunds cost 100%", "Zippto pays all discounts"],
+       [[name, *(rupees(v[key][0]) for v in (official, refund_22, refund_100, all_discounts))] for name, key in
         (("A. Keep as is", "A"), ("B. Keep 4 cities, everyone pays", "B"), ("C. Keep Bengaluru and Mumbai, everyone pays", "C"),
          ("D. Stop all nights", "D"), ("Bengaluru only, everyone pays", "Bengaluru only"))])}
 <p><b>Why Mumbai gets a trial.</b> With everyone paying, Mumbai comes out at {rupees(d['cities']['Official']['Mumbai']['pays'])} over 8 weeks,
 with a range of {rupees(d['cities']['Official']['Mumbai']['low'])} to {rupees(d['cities']['Official']['Mumbai']['high'])}. That is too close to zero
-to call, though it leans slightly towards a loss. Four more weeks should cost little and give a clearer answer.</p>
-<p><b>The strongest argument against this plan.</b> The gain is small and depends on the refund cost. At 22% of refund value the plan makes
-only {rupees(refund_22['C'][0])}, and at full value it loses {rupees(-refund_100['C'][0])}. Stopping all nights is simpler and cannot lose money.
-I still prefer the plan because Bengaluru stays ahead until refunds cost {100 * limit['Bengaluru only']:.0f}% of their value.</p>
-<p><b>What would change my mind.</b> If Bengaluru or Mumbai averages fewer than {trigger} orders per store-night over the four weeks
-from 4 to 31 January 2027, pause that city on 1 February.</p>
+to call, though it leans slightly towards a loss. It has about a {100 * even['Mumbai']['trial_chance']:.0f}% chance of passing. Four more
+weeks should cost little and give a clearer answer.</p>
+<p><b>The strongest argument against this plan.</b> The gain is small and rests on the cost sheet. If refunds cost 22% of their value, the
+plan makes only {rupees(refund_22['C'][0])}. If Zippto pays its discounts in full, the plan loses {rupees(-all_discounts['C'][0])} and Bengaluru
+alone about breaks even. Stopping all nights is simpler and cannot lose money. I still prefer the plan because Bengaluru stays ahead until
+refunds cost {100 * limit['Bengaluru only']:.0f}% of their value, or until Zippto pays {100 * discount_limit['Bengaluru only']:.0f}% of each discount.</p>
+<p><b>What would change my mind.</b> Each city must cover its own costs over the four weeks from 4 to 31 January 2027. That takes
+{even['Mumbai']['needed']:.1f} orders per store-night in Mumbai and {even['Bengaluru']['needed']:.1f} in Bengaluru. A city that averages fewer is paused on 1 February.</p>
 <p class=quiet>Two assumptions sit behind this. Pausing a city saves the full Rs 2,300 per store each night; for Gurugram and
 Hyderabad the pause still pays if at least {100 * max(even[c]['saving_needed'] for c in ('Gurugram', 'Hyderabad')):.0f}% is saved. And day orders do not
-fall when nights stop, which no city has tested yet.</p>
+change when nights stop. They did not fall when nights began, but no city has tested stopping.</p>
 </section>
 
 <section>
@@ -232,7 +234,8 @@ The rider then costs Rs 58 instead of about Rs 35. What is left does not cover t
 needs about 47 orders a night.</p>
 {chart(charts.orders_against_break_even({c: now[c] for c in cities}), 250)}
 <p>Bengaluru is nearly there. Gurugram and Hyderabad get about half of what they need. No single store or weekday stands out
-within a city, so closing the weakest store or running only at weekends would not fix it.</p>
+within a city, so closing the weakest store or running only at weekends would not fix it. A higher fee would not either: even if nobody
+left, Hyderabad would need a fee of about Rs {even['Hyderabad']['fee_needed']:.0f} and Gurugram about Rs {even['Gurugram']['fee_needed']:.0f}.</p>
 <h3>If refunds count as a cost</h3>
 {table(["Margin per order, Rs", "Cost sheet", "Refunds cost 22%", "Refunds cost 100%"],
        [["Night", f"{night[7]:.2f}", f"{night[9]:.2f}", f"{night[10]:.2f}"], ["Day", f"{day[7]:.2f}", f"{day[9]:.2f}", f"{day[10]:.2f}"]])}
@@ -275,7 +278,8 @@ people who never ordered at night. Leaving them out would compare only the keene
     result("Night order value, Rs", "aov"), result("Night margin before store cost, Rs", "margin")])}
 <p class=quiet>* Adjusted for testing four results at once. Order value is per order, allowing for repeat orders by the same person.</p>
 <p>Free delivery sold more to people who already order at night: {x['per_buyer']['control']:.2f} orders per buyer became {x['per_buyer']['free']:.2f}.
-It did not clearly bring in new buyers. And it lost {rupees(lost_per_free_user, 2)} of margin per person offered it.</p>
+It did not clearly bring in new buyers. And it lost {rupees(lost_per_free_user, 2)} of margin per person offered it. It lost margin in every city,
+and among people who ordered a lot, a little or never before launch.</p>
 <h3>Extra night orders from free delivery, by week</h3>
 {chart(charts.lift_by_week(x['weekly']), 270)}
 <p>The fall is very unlikely to be chance. A test of the trend gives p below 0.001, and it still does without launch week.</p>
@@ -295,10 +299,17 @@ that: if the free group keeps ordering more than the control group afterwards, G
 <p><b>The fair test says no clear change.</b> The free group placed {x['day_orders']['free']:.3f} day orders each, against {x['day_orders']['control']:.3f}
 (p = {x['day_orders']['p']:.2f}). Even at the top of its 95% range, extra day margin is {rupees(x['day_margin']['high'], 2)} per person. That is less than the
 {rupees(lost_per_free_user, 2)} the offer lost at night.</p>
+<p><b>Early night buyers did not stay longer.</b> Of the people who ordered at night in the first 2 weeks, {100 * x['still_in_week_8']['free']:.0f}% of the
+free group ordered in week 8, against {100 * x['still_in_week_8']['control']:.0f}% of the control group (p = {x['still_in_week_8']['p']:.2f}). In weeks 3 to 8 together the
+free group was slightly ahead, {100 * x['later_weeks']['free']:.1f}% of weeks against {100 * x['later_weeks']['control']:.1f}%, but that lead had gone by the end.</p>
 <p><b>A weaker view agrees.</b> This one compares people who chose to order at night with everyone else, before and after launch.
 It is weaker because people picked their own group.</p>
 {table(["Group", "People", "Day orders before", "Day orders after", "Change"],
        [[h[0], f"{h[1]:,.0f}", f"{h[2]:.3f}", f"{h[3]:.3f}", f"{h[4]:+.3f}"] for h in habit.values()])}
+<h3>Did nights take orders from the day?</h3>
+<p>No sign of it. Day orders averaged {x['days_after_launch']['day_orders']['before']:,.0f} a day before nights began and
+{x['days_after_launch']['day_orders']['after']:,.0f} after. So night orders look new, not moved from the day. The small rise came from people who never
+ordered at night, as the table shows, so it is not a sign of a night habit either.</p>
 </section>
 
 <section>
@@ -352,24 +363,27 @@ however few orders it gets.</li>
 <li><b>Free delivery shows no sign of building a habit.</b> In a fair test on 42,000 customers, its lift in night orders fell from
 {x['weekly'][0]['lift']:.1f}% in week 1 to zero in week 8. Day orders did not clearly rise. The offer lost {rupees(lost_per_free_user, 2)} per customer who got it.</li>
 <li><b>Gurugram and Hyderabad are too quiet to work.</b> With everyone paying, they would get about {even['Gurugram']['expected']:.0f} orders per store each night
-and need about {even['Gurugram']['needed']:.0f}. Bengaluru would get {even['Bengaluru']['expected']:.0f} and needs {even['Bengaluru']['needed']:.0f}.</li>
+and need {even['Hyderabad']['needed']:.0f} to {even['Gurugram']['needed']:.0f}. Bengaluru would get {even['Bengaluru']['expected']:.0f} and needs {even['Bengaluru']['needed']:.0f}.</li>
 </ol>
-{table(["Night margin over 8 weeks", "Cost sheet", "If refunds cost 22%", "If refunds cost 100%"],
-       [[n, *(rupees(v[k][0]) for v in (official, refund_22, refund_100))] for n, k in
+{table(["Night margin over 8 weeks", "Cost sheet", "Refunds cost 22%", "Refunds cost 100%", "We pay all discounts"],
+       [[n, *(rupees(v[k][0]) for v in (official, refund_22, refund_100, all_discounts))] for n, k in
         (("Keep as is", "A"), ("Recommended plan", "C"), ("Bengaluru only, everyone pays", "Bengaluru only"), ("Stop all nights", "D"))])}
 <h3>The risks</h3>
 <ul>
 <li><b>Refunds are not in the cost sheet.</b> The plan makes money only while a refund costs less than {100 * limit['C']:.0f}% of its value. Bengaluru alone can
 take {100 * limit['Bengaluru only']:.0f}%. Above that, we should stop all nights.</li>
-<li><b>Mumbai may well fail its trial.</b> We expect {even['Mumbai']['expected']:.1f} orders per store each night, and it needs {even['Mumbai']['needed']:.1f}.</li>
+<li><b>Discounts may cost more than the sheet says.</b> It counts only 22% of each one. If we pay them in full, Bengaluru alone about breaks even
+and the plan loses {rupees(-all_discounts['C'][0])}.</li>
+<li><b>Mumbai has about a {100 * even['Mumbai']['trial_chance']:.0f}% chance of passing its trial.</b> We expect {even['Mumbai']['expected']:.1f} orders per store each night, and it needs {even['Mumbai']['needed']:.1f}.</li>
 <li><b>Some store costs may not go away.</b> Pausing the two cities pays only if we save at least
 {100 * max(even[c]['saving_needed'] for c in ('Gurugram', 'Hyderabad')):.0f}% of their night store cost.</li>
 </ul>
 <h3>What we need from you</h3>
 <ol>
 <li>Approve the Rs 25 fee for everyone, and the pause in Gurugram and Hyderabad, from 4 January 2027.</li>
-<li>Confirm what a refund really costs us, and how much store cost a pause saves, before that date.</li>
-<li>Agree the stop rule: if Bengaluru or Mumbai averages fewer than {trigger} orders per store-night from 4 to 31 January, pause that city on 1 February.</li>
+<li>Confirm what refunds and discounts really cost us, and how much store cost a pause saves, before that date.</li>
+<li>Agree the stop rule: pause a city on 1 February if it misses its own break-even from 4 to 31 January. That is {even['Mumbai']['needed']:.1f} orders per
+store-night in Mumbai and {even['Bengaluru']['needed']:.1f} in Bengaluru.</li>
 </ol>
 </div>"""
     to_pdf("report", "Should Zippto keep delivering at midnight?", report, needs_charts=True)

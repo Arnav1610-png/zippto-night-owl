@@ -52,3 +52,14 @@ What I asked, what came back, how we checked it, and real mistakes only.
 - **Asked:** make the project public. I signed in to GitHub and Streamlit myself.
 - **Came back:** the commits, this public repo, and the live dashboard on Python 3.11, the version it was tested on.
 - **Checked by:** searching the full commit history for the raw data, private notes, keys and my email before uploading, then opening the live page signed out.
+
+## 23 December 2026: review
+
+- **Asked:** go through everything again, and look for gaps in the analysis and the dashboard.
+- **Came back:** a test of the decision against discounts, a corrected trial rule, three new habit checks (early buyers, customer groups, day orders before and after launch), a discount switch on the dashboard, and a job that keeps the dashboard awake.
+- **Checked by:** `tests/reconcile.py` (43 of 43 still match), `tests/check_dashboard.py`, and pictures of every page at computer, tablet and phone width.
+- **Mistake: a key risk was left out of the decision.** Claude had worked out on 22 December that paying discounts in full makes nights worse, but never tested the recommendation against it. Doing so shows Bengaluru only about breaks even. The report and memo now say so.
+- **Mistake: a stop rule that would close a city covering its costs.** Claude rounded Mumbai's break-even of 37.1 up to 38. Working out the chance of passing exposed it.
+- **Mistake: wrong advice about the live app.** Claude said one visit a day would keep it awake. Streamlit's limit is 12 hours, and the app was asleep when checked.
+- **Mistake: one city's number used for two.** The text said Gurugram and Hyderabad both need about 38 orders. Hyderabad needs 36.
+

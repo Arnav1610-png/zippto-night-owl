@@ -4,11 +4,11 @@ My submission for India AI Open, Round 2, Data Analyst (Build).
 
 1. **Nights lose money today.** A night order loses Rs 21.52, a day order earns Rs 97.17, and nights lost Rs 6.32 lakh in 8 weeks.
 2. **Free delivery shows no sign of building a habit.** Its lift in night orders fell from 36.6% in week 1 to zero in week 8, with no clear rise in day orders.
-3. **Gurugram and Hyderabad are too quiet.** They would get about 21 orders per store each night if everyone paid, and need about 38.
+3. **Gurugram and Hyderabad are too quiet.** They would get about 21 orders per store each night if everyone paid, and need 36 to 38.
 4. **Recommendation:** charge everyone Rs 25, pause those two cities, keep Bengaluru, and give Mumbai a 4-week trial. That would have made about Rs 0.69 lakh.
-5. **The catch:** the cost sheet leaves out refunds. If they cost Zippto more than 58% of their value, even Bengaluru loses money.
+5. **The catch:** the cost sheet leaves out refunds and counts only 22% of each discount. If refunds cost more than 58% of their value, or if Zippto pays its discounts in full, even Bengaluru stops making money.
 
-**Live dashboard:** https://zippto-midnight-arnav.streamlit.app
+**Live dashboard:** https://zippto-midnight-arnav.streamlit.app (if it shows a sleep screen, press the button and wait about 30 seconds)
 
 **Read:** [report](report/report.pdf) · [CFO memo](report/cfo_memo.pdf) · [12 answers](docs/answer_table.md) · [data quality](docs/data_quality.md) · [unit economics](docs/unit_economics.md) · [experiment](docs/experiment.md) · [options](docs/decision.md) · [habit and forecast](docs/habit_and_forecast.md) · [decisions](docs/decisions.md) · [AI log](docs/ai_log.md)
 
@@ -53,3 +53,4 @@ The dashboard needs only the small files in `app/data`. To rebuild every number,
 - `analysis/` runs the queries, the statistics and the forecast, and writes the pages in `docs/`.
 - `app/` is the dashboard. "Ask the data" works without an API key. With `ANTHROPIC_API_KEY` in Streamlit secrets, Claude can also write read-only queries, with row, time and usage limits.
 - `report/` has the PDFs and the script that builds them.
+- `.github/` has a small job that opens the dashboard every 6 hours until 31 January 2027, so it doesn't go to sleep.
