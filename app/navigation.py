@@ -17,15 +17,16 @@ STYLE = """
 .st-key-dashboard {margin-top: -1rem;}
 [data-testid="stElementContainer"]:has(.bar-style), .st-key-navigation {position: absolute;}  /* these take no room */
 /* A midnight tile that stays 16 pixels from the top. Its second shadow is the page's grey, so nothing shows above it while you scroll. */
-[data-testid="stTabs"] [role="tablist"] {position: sticky; top: 16px; z-index: 5; height: 58px; margin-top: 16px; padding: 0 14px; align-items: center; gap: 4px; overflow: visible; border-radius: 22px;
+[data-testid="stTabs"] [role="tablist"] {position: sticky; top: 16px; z-index: 5; height: 58px; margin-top: 16px; padding: 0 12px; align-items: center; gap: 0; overflow: visible; border-radius: 22px;
     background: #0C1730; box-shadow: 0 8px 24px rgba(15, 28, 58, .12), 0 -12px 0 12px #E9EDF3;}
-[data-testid="stTab"] {height: 36px; padding: 0 14px; z-index: 1; cursor: pointer;}
+/* A name can be clicked over the whole height of the bar, with no gaps between names. --inset is the space above and below the blue block. */
+[data-testid="stTab"] {--inset: 11px; position: relative; height: 58px; padding: 0 16px; z-index: 1; cursor: pointer;}
 [data-testid="stTab"] p {font-size: .92rem; color: #AEBBD0; transition: color .3s;}
 [data-testid="stTab"]:hover p, [data-testid="stTab"][aria-selected="true"] p {color: #FFFFFF;}
-[data-testid="stTab"]:focus-visible {outline: 2px solid #FFFFFF; outline-offset: -2px; border-radius: 7px; box-shadow: none;}
+[data-testid="stTab"]:focus-visible {outline: none; box-shadow: none;} [data-testid="stTab"]:focus-visible::before {content: ""; position: absolute; inset: var(--inset) 2px; border-radius: 7px; box-shadow: inset 0 0 0 2px #FFFFFF;}
 [data-testid="stTabs"] [role="tablist"]::after {display: none;}  /* the grey line under Streamlit's tabs */
 /* The tabs' own marker is a thin blue line. Drawn as a block behind the name, it slides to the page you choose. */
-[data-testid="stTab"] .react-aria-SelectionIndicator {z-index: -1; top: 0; bottom: 0; height: 100%; border-radius: 7px;
+[data-testid="stTab"] .react-aria-SelectionIndicator {z-index: -1; top: var(--inset); bottom: var(--inset); height: auto; clip-path: inset(0 2px round 7px);
     transition: translate var(--turn), width var(--turn);}
 :root {--turn: 1s cubic-bezier(.45, .05, .15, 1);}  /* how long a page change takes: change it here */
 [data-testid="stMain"] {scrollbar-gutter: stable;}  /* so a short page doesn't shift sideways */
@@ -41,10 +42,10 @@ a.next, a.next:hover, a.next:visited {display: flex; align-items: center; justif
 a.next:hover {background: #16244A;} a.next:focus-visible {outline: 2px solid #24588F; outline-offset: 3px;}
 a.next b {display: block; font-size: 1.2rem; font-weight: 600; color: #FFFFFF; letter-spacing: -.01em;}
 a.next .arrow {font-size: 1.5rem; color: #F0E2C2; transition: transform .35s cubic-bezier(.3, .8, .2, 1);} a.next:hover .arrow {transform: translateX(8px);}
-@media (max-width: 900px) {[data-testid="stTab"] {padding: 0 10px;}}
+@media (max-width: 900px) {[data-testid="stTab"] {padding: 0 12px;}}
 @media (max-width: 640px) {  /* the question has its own line in the tile, and that line slides out of sight when you scroll */
   [data-testid="stTabs"] [role="tablist"] {top: -40px; height: 96px; margin-top: 12px; padding: 44px 3px 0; gap: 0; border-radius: 18px;}
-  [data-testid="stTab"] {height: 34px; padding: 0 7px;} [data-testid="stTab"] p {font-size: .82rem;}
+  [data-testid="stTab"] {--inset: 9px; height: 52px; padding: 0 7px;} [data-testid="stTab"] p {font-size: .82rem;}
   .scrolled [data-testid="stHeader"] {display: none;}  /* Streamlit's own buttons would cover the last page name */
   a.next {padding: 20px;}
 }
