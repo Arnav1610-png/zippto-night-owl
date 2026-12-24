@@ -31,7 +31,16 @@ h3 {padding-top: 0 !important;}
 .hero .title {font-size: 2.1rem; font-weight: 600; letter-spacing: -.025em; line-height: 1.2; margin: 0 0 10px;}
 .hero p {max-width: 54rem; margin: 0 0 22px; color: #C5CDDC; line-height: 1.55;} .hero p b {color: #FFFFFF; font-weight: 600;}
 .hours {position: relative; display: grid; grid-template-columns: repeat(24, 1fr); gap: 4px; height: 176px;}
-.hours .hour {position: relative;} .hours .hour:hover .bar {filter: brightness(1.2);}
+.hours .hour {position: relative;} .hours .tip {display: none;}
+/* Reading one hour: the other bars soften, and a small bar with the numbers glides above it (see HOURS_JS). */
+.hours {touch-action: pan-y;} .hours:focus {outline: none;} .hours:focus-visible {outline: 2px solid #FFFFFF; outline-offset: 8px; border-radius: 4px;}
+.hours .bar, .hours .note {transition: opacity .25s;} .hours.reading .bar {opacity: .5;} .hours.reading .on .bar {opacity: 1;}
+.hours.reading .note.day {opacity: 0;}
+.hours .readout {position: absolute; z-index: 2; left: 0; top: 0; padding: 7px 14px; border-radius: 6px; background: #FFFFFF; color: #59616B; font-size: .92rem;
+                 line-height: 1.4; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; opacity: 0;
+                 transition: transform .38s cubic-bezier(.25, .8, .2, 1), opacity .2s;}
+.hours.reading .readout {opacity: 1;} .hours .readout b {font-weight: 600; color: #16191D;} .hours .readout b.bad {color: %(loss)s;}
+.hours .readout > b, .hours .readout > span {margin-right: 16px;} .hours .readout > :last-child {margin-right: 0;}
 .hours .bar {position: absolute; left: 0; right: 0; background: %(daylight)s;}
 .hours .up {bottom: 40px; border-radius: 3px 3px 0 0; transform-origin: bottom;}
 .hours .down {top: 136px; border-radius: 0 0 3px 3px; background: #FF7B68; transform-origin: top;}
@@ -90,7 +99,8 @@ h3 {padding-top: 0 !important;}
   .city svg {grid-area: chart;} .city .gap {margin: 0; line-height: 19px;} .city .needs {display: block; margin: 0;}
   .city .more {top: 152px; left: 18px; right: 18px; width: auto;}
 }
-@media (prefers-reduced-motion: reduce) {.city, .city * {transition: none !important;}}
+@media (prefers-reduced-motion: reduce) {.city, .city *, .hours * {transition: none !important;}}
+[data-testid="stElementContainer"]:has(> .st-key-hour-readout), .st-key-hour-readout {position: absolute;}  /* takes no room */
 .cards {display: grid; gap: 20px; margin-bottom: 1rem;}  /* Streamlit pulls whatever follows up by 1rem */
 .cards.three {grid-template-columns: repeat(3, 1fr);} .cards.four {grid-template-columns: repeat(4, 1fr);}
 .card {border: 1px solid #E3E6EA; border-radius: 8px; padding: 20px 22px; min-width: 0;}
@@ -116,6 +126,7 @@ h3 {padding-top: 0 !important;}
   .card .value {font-size: 1.25rem;} .card .line {font-size: .78rem;}
   .card .top {font-size: .8rem;}
   .hero {padding-top: 44px;} .hero .title {font-size: 1.65rem;} .hours, .ticks {gap: 2px;}
+  .hours .readout {font-size: .84rem; padding: 6px 11px;} .hours .readout > b, .hours .readout > span {margin-right: 11px;}
   .hours .note {font-size: .78rem; width: 25%%;} .ticks .minor {visibility: hidden;}
   [data-testid="stTabs"] [role="tablist"] {gap: 12px;}  /* so all four tabs fit at 360 px */
   .st-key-filters [data-testid="stColumn"] {min-width: calc(50%% - 8px) !important; flex: 1 1 calc(50%% - 8px) !important;}
@@ -150,18 +161,87 @@ def hero(title, text, hours, night_note, day_note):
     bars = []
     for hour in range(24):
         if hour not in hours:
-            bars.append(f'<div class="hour" title="{clock(hour)}: no orders"></div>')
+            bars.append(f'<div class="hour"><div class="tip"><b>{clock(hour)}</b><span>no orders</span></div></div>')
             continue
         margin, orders = hours[hour]
         size = max(3, abs(margin) / tallest * 92)
-        bars.append(f'<div class="hour" title="{clock(hour)}: {rupees(margin, 2)} per order, {orders:,} orders">'
+        bars.append(f'<div class="hour"><div class="tip"><b>{clock(hour)}</b><span><b{" class=bad" if margin < 0 else ""}>{rupees(margin, 2)}</b> per order</span>'
+                    f'<span><b>{orders:,}</b> orders</span></div>'
                     f'<div class="bar {"up" if margin >= 0 else "down"}" style="height:{size:.0f}px"></div></div>')
     ticks = "".join(f'<span style="grid-column:{h + 1}"{" class=minor" if h in (4, 9, 15, 21) else ""}>{clock(h)}</span>'
                     for h in (0, 4, 6, 9, 12, 15, 18, 21))
     description = f"Margin per order for each hour of the day. {night_note}. {day_note}."
     return (f'<div class="hero"><div class="band"></div><h1 class="title">{title}</h1><p>{text}</p>'
             f'<div class="strip"><div class="hours" role="img" aria-label="{description}">{"".join(bars)}<div class="zero"></div>'
-            f'<div class="note">{night_note}</div><div class="note day">{day_note}</div></div><div class="ticks">{ticks}</div></div></div>')
+            f'<div class="note">{night_note}</div><div class="note day">{day_note}</div><div class="readout"></div></div><div class="ticks">{ticks}</div></div></div>')
+
+
+HOURS_JS = """
+// Point at, tap or drag along the 24 hours, or use the arrow keys, to read one hour at a time.
+export default function () {
+  let reading = null;
+  const strip = () => document.querySelector(".hours");
+
+  const hide = () => { reading = null; strip()?.classList.remove("reading"); };
+
+  const show = hour => {
+    const box = strip(), hours = [...box.querySelectorAll(".hour")], readout = box.querySelector(".readout");
+    if (hour === reading) return;
+    const first = reading === null, column = hours[hour], tip = column.querySelector(".tip");
+    reading = hour;
+    hours.forEach(h => h.classList.toggle("on", h === column));
+    readout.innerHTML = tip.innerHTML;
+
+    // Always just above the tallest bar, so it only slides sideways, and never past the chart's edges.
+    const tallest = Math.min(...[...box.querySelectorAll(".up")].map(bar => bar.offsetTop));
+    const centre = column.offsetLeft + column.offsetWidth / 2 - readout.offsetWidth / 2;
+    const x = Math.max(0, Math.min(centre, box.clientWidth - readout.offsetWidth)), y = tallest - readout.offsetHeight - 8;
+    if (first) readout.style.transition = "none";          // appear in place, then glide from there
+    readout.style.transform = `translate(${x}px, ${y}px)`;
+    if (first) { readout.offsetWidth; readout.style.transition = ""; }
+    box.classList.add("reading");
+    box.setAttribute("aria-valuenow", hour);
+    box.setAttribute("aria-valuetext", [...tip.children].map(part => part.textContent).join(", "));
+  };
+
+  const point = event => {
+    const box = event.target.closest?.(".hours");
+    if (!box) { if (event.pointerType === "mouse" || event.type === "pointerdown") hide(); return; }
+    const edge = box.getBoundingClientRect();
+    show(Math.max(0, Math.min(23, Math.floor(24 * (event.clientX - edge.left) / edge.width))));
+  };
+  const keys = event => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (!event.target.matches?.(".hours")) return;
+    if (event.key === "Escape") hide();
+    if (step) { event.preventDefault(); show(((reading ?? (step > 0 ? -1 : 24)) + step + 24) % 24); }
+  };
+  const focus = event => { if (event.target.matches?.(".hours:focus-visible") && reading === null) show(0); };
+  const blur = event => { if (event.target.matches?.(".hours")) hide(); };
+  const leave = event => { if (event.pointerType === "mouse") hide(); };
+
+  const waiting = setInterval(() => {                        // the chart can arrive a moment after this code
+    if (!strip()) return;
+    clearInterval(waiting);
+    Object.entries({ tabindex: 0, role: "slider", "aria-valuemin": 0, "aria-valuemax": 23, "aria-valuenow": 0 })
+      .forEach(([name, value]) => strip().setAttribute(name, value));
+  }, 100);
+  const events = { pointermove: point, pointerdown: point, keydown: keys, focusin: focus, focusout: blur };
+  Object.entries(events).forEach(([name, run]) => document.addEventListener(name, run));
+  document.documentElement.addEventListener("pointerleave", leave);
+  return () => {
+    clearInterval(waiting);
+    Object.entries(events).forEach(([name, run]) => document.removeEventListener(name, run));
+    document.documentElement.removeEventListener("pointerleave", leave);
+  };
+}
+"""
+_hour_readout = st.components.v2.component("zippto_hours", js=HOURS_JS, isolate_styles=False)
+
+
+def show_hour_readout():
+    """Call this after the hero is on the page."""
+    _hour_readout(key="hour-readout")
 
 
 def squares(gets, needs):

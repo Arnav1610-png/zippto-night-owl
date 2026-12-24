@@ -119,6 +119,9 @@ def shows(text):
 
 
 check("Page loads", not page.exception and shows("173,726"))
+strip = next(block.value for block in page.markdown if 'class="hours"' in block.value)
+check("Hour strip shows the exact margin and orders for every hour", all(
+    f">{rupees(margin, 2)}</b> per order" in strip and f"<b>{orders:,}</b> orders" in strip for margin, orders in metrics.by_hour(app).values()))
 decision = json.loads((ROOT / "app" / "data" / "results.json").read_text(encoding="utf-8"))["decision"]
 for city, need in decision["break_even"].items():
     money = decision["cities"]["Official"][city]

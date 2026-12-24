@@ -381,6 +381,7 @@ with dashboard:
         f"Charging everyone and keeping just Bengaluru and Mumbai would have made about <b>{lakh(as_is['C'][0])}</b> instead, on the company's own cost sheet.",
         metrics.by_hour(database().cursor()),
         f"Night orders lose {rupees(-night['margin'], 2)} each", f"Day orders earn {rupees(day['margin'], 2)} each"), unsafe_allow_html=True)
+    cards.show_hour_readout()
     pages = st.tabs(["The answer", "Explore", "Experiment", "Ask the data"])
     with pages[0]:
         answer_page(r)
