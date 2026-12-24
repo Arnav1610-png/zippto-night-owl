@@ -201,7 +201,45 @@ def charts_match(where):
     return good and all(abs(size - 100 * abs(total) / span) < 0.02 for size, (_, total, _) in zip(sizes, nights))
 
 
+def cards_match(where):
+    """The detail behind the six number cards against the main tables. Returns what is wrong, so nothing means all is well."""
+    block = next(block.value for block in page.markdown if 'class="cards three"' in block.value)
+    shown = {name: numbers for name, *numbers in re.findall(r'<div class="row[^>]*><span>([^<]+)</span><span[^>]*>([^<]*)</span><span[^>]*>([^<]*)</span>', block)}
+    wanted, total = {}, full.execute(f"SELECT count(*) FROM orders o JOIN experiment e ON e.customer_id = o.customer_id WHERE {where}").fetchone()[0]
+    for i, hours in enumerate(("o.order_hour < 4", "o.order_hour >= 4")):
+        o = full.execute(f"""
+            SELECT count(*), count(DISTINCT o.customer_id), sum(o.gmv), sum(m.net_revenue), sum(m.refund_amount), median(o.gmv), quantile_cont(o.gmv, 0.9), sum(m.rider_cost) + sum(m.packaging),
+                   sum(m.store_cost), sum(m.margin), sum(o.delivered_minutes), count(*) FILTER (WHERE o.delivered_minutes > o.promised_minutes),
+                   sum(o.delivered_minutes - o.promised_minutes) FILTER (WHERE o.delivered_minutes > o.promised_minutes), max(o.promised_minutes)
+            FROM orders o JOIN order_margin m USING (order_id) JOIN experiment e ON e.customer_id = o.customer_id WHERE {where} AND {hours}""").fetchone()
+        n, people, sales, kept, refunds, middle, big, delivery, store, margin, minutes, late, late_by, promise = (float(v) for v in o)
+        once, five = full.execute(f"""SELECT count(*) FILTER (WHERE n = 1), count(*) FILTER (WHERE n > 4) FROM (SELECT count(*) AS n FROM orders o
+                                      JOIN experiment e ON e.customer_id = o.customer_id WHERE {where} AND {hours} GROUP BY o.customer_id)""").fetchone()
+        money = lambda v: f"\u20b9{v / 1e7:,.2f} crore" if v >= 1e7 else f"\u20b9{v / 1e5:,.2f} lakh"
+        for name, text in {
+            "Orders": f"{n:,.0f}", "Customers": f"{people:,.0f}", "Orders per customer": f"{n / people:.1f}", "Share of all orders": f"{100 * n / total:.1f}%",
+            "Sales": money(sales), "Zippto keeps": rupees(kept / n, 2), "Share it keeps": f"{100 * kept / sales:.1f}%", "Refunded": f"{100 * refunds / sales:.1f}%",
+            "Average order": rupees(sales / n, 2), "Middle order": rupees(middle, 2), "1 in 10 is over": rupees(big, 2),
+            "Rider and packaging": rupees(-delivery / n, 2), "Night store": rupees(-store / n, 2) if store else "\u2013", "Left over": rupees(margin / n, 2),
+            "Came back": f"{100 * (people - once) / people:.2f}%", "Ordered once": f"{100 * once / people:.2f}%", "5 times or more": f"{100 * five / people:.2f}%",
+            "On time": f"{100 * (n - late) / n:.2f}%", "Promise": f"{promise:.0f} min", "Average time": f"{minutes / n:.1f} min", "When late, late by": f"{late_by / late:.1f} min"}.items():
+            wanted.setdefault(name, []).append(text)
+        if f"<span>{money(kept)}</span>" not in block:  # "Zippto keeps" is on two cards, so its total is looked up by itself
+            wanted.setdefault("Zippto keeps, in total", []).append(money(kept))
+    # The two bars on a card: as tall as their numbers, from zero, on one scale. The two shares are measured against 100%.
+    pairs = [[100 - float(top) - float(bottom) for top, bottom in re.findall(r"<i style=.top:([0-9.]+)%;bottom:([0-9.]+)%", card)] for card in block.split('class="pair"')[1:]]
+    amounts = [[float(re.sub(r"[^0-9.]", "", text)) * (1e7 if "crore" in text else 1e5 if "lakh" in text else 1) for text in wanted[name]]
+               for name in ("Orders", "Sales", "Average order", "Left over", "Came back", "On time")]
+    for name, sizes, (night, day), whole in zip(("Orders", "Sales", "AOV", "Margin", "Repeat rate", "On time"), pairs, amounts, (0, 0, 0, 1, 100, 100), strict=True):
+        tallest = whole if whole > 1 else night + day if whole else max(night, day)  # a loss hangs below the line, so both lengths share the height
+        if any(abs(size - 100 * amount / tallest) > 0.1 for size, amount in zip(sizes, (night, day), strict=True)):
+            wanted.setdefault(f"Bars for {name}", []).append(f"{sizes}")
+    return [f"{name}: {shown.get(name)} should be {numbers}" for name, numbers in wanted.items() if shown.get(name) != numbers]
+
+
 check("Explore's charts match the main tables", charts_match("TRUE"))
+wrong = cards_match("o.since_launch")
+check("The detail behind every number card matches the main tables", not wrong, "".join(f"\n      {line}" for line in wrong))
 
 
 def drilled(title, rows):
@@ -236,6 +274,8 @@ page.multiselect(key="city").select("Mumbai").run()
 check("Drill-down steps back when a filter leaves the city out", not page.exception and list(page.dataframe[0].value["place"]) == ["Mumbai"])
 check("Page reacts to the city filter", not page.exception and shows("53,326"))
 check("Explore's charts follow the city filter", charts_match("o.city = 'Mumbai'"))
+wrong = cards_match("o.since_launch AND o.city = 'Mumbai'")
+check("The detail behind the number cards follows the city filter", not wrong, "".join(f"\n      {line}" for line in wrong))
 page.multiselect(key="band").set_value(["04-06"]).run()
 check("Filters with no orders say so and keep the page in place", not page.exception and shows("No orders match these filters. Remove one, or press Clear.") and len(chart("bands")) == 1 and len(chart("weeks")) == 8)
 page.multiselect(key="band").set_value([]).run()

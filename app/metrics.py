@@ -4,6 +4,7 @@ from pathlib import Path
 import duckdb
 
 DATA = Path(__file__).parent / "data"
+PROMISE = {True: 15, False: 10}  # minutes: the delivery promise at night and by day
 BANDS = ["00-04", "04-06", "06-12", "12-17", "17-22", "22-24"]
 
 
@@ -67,13 +68,22 @@ def by_hour(con):
     return {hour: (margin, orders) for hour, margin, orders in rows}
 
 
-def by_week(con, filters):
-    """The metrics week by week, for the small lines on the cards."""
+def behind(con, filters, at_night):
+    """What is behind the six metrics, for the night or the day orders. Shown when you point at a number card."""
     condition, values = where(filters)
-    return con.execute(f"""
-        SELECT week_start, count(*) AS orders, sum(gmv) AS gmv, avg(gmv) AS aov, avg(margin) AS margin,
-               100.0 * avg(on_time::INT) AS on_time
-        FROM orders WHERE {condition} GROUP BY week_start ORDER BY week_start""", values).df()
+    row = con.execute(f"""
+        WITH chosen AS (SELECT * FROM orders WHERE {condition} AND is_night = ?),
+        customers AS (SELECT customer, count(*) AS n FROM chosen GROUP BY customer)
+        SELECT (SELECT count(*) FROM customers), count(*) / nullif((SELECT count(*) FROM customers), 0),
+               sum(net_revenue), 100.0 * sum(net_revenue) / sum(gmv), 100.0 * sum(refund_amount) / sum(gmv),
+               median(gmv), quantile_cont(gmv, 0.9),
+               avg(net_revenue), -avg(rider_cost + packaging), -avg(store_cost),
+               (SELECT 100.0 * count(*) FILTER (WHERE n = 1) / count(*) FROM customers),
+               (SELECT 100.0 * count(*) FILTER (WHERE n >= 5) / count(*) FROM customers),
+               avg(delivered_minutes), avg(delivered_minutes - ?) FILTER (WHERE NOT on_time)
+        FROM chosen""", values + [at_night, PROMISE[at_night]]).fetchone()
+    return dict(zip(["customers", "each", "kept", "kept_share", "refunded", "middle", "big", "kept_each", "delivery_cost", "store_cost",
+                     "once", "five", "minutes", "late_by"], row))
 
 
 def places(con, filters, column):

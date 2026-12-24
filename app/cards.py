@@ -1,7 +1,7 @@
 """The look every page shares: the colours, the tiles and the spacing."""
 import streamlit as st
 
-from charts import LOSS, NIGHT
+from charts import DAY, LOSS, NIGHT
 
 MIDNIGHT = "#0C1730"  # the darkest blue: the bar, the biggest tile and the opening
 COVERS = "#7292B9"    # an order that helps pay for the store. NIGHT blue marks the ones to spare, LOSS red the missing ones
@@ -43,12 +43,28 @@ h3 {padding-top: 0 !important;}
 .card .main {display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 8px 0 10px;}
 .card .value {font-size: 1.6rem; font-weight: 600; line-height: 1.25; color: var(--ink); white-space: nowrap;}
 .card .line {font-size: .84rem; line-height: 1.65; color: var(--quiet);}
-.card .count {font-variant-numeric: tabular-nums;} .card b {transition: color .5s;} .card .word, .card svg {transition: opacity .5s;} .card .off {opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s;}
+.card .count {font-variant-numeric: tabular-nums;} .card b {transition: color .5s;} .card .word {transition: opacity .5s;} .card .off {opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s;}
 .card b {font-weight: 600; color: var(--ink);} .card .bad, .card b.bad {color: var(--loss);} .card .good {color: var(--night);}
+/* A card with more to show. Pointing at it slides its number to the corner, and the breakdown takes the space below.
+   The card keeps its size. --open goes from 0 to 1, and every place is worked out from it (set up in bento.py). */
+.card.deep {position: relative; height: 176px; padding: 0; cursor: default; outline: none; --open: 0; --move: .65s cubic-bezier(.35, .12, .1, 1); transition: --open var(--move) 60ms, box-shadow var(--move) 60ms;}
+.card.deep:is(:hover, :where(.cards:not(:hover)) :focus) {--open: 1; box-shadow: 0 2px 4px rgba(15, 28, 58, .08), 0 16px 38px rgba(15, 28, 58, .13);} .card.deep:focus-visible {box-shadow: 0 0 0 2.5px var(--night);}
+.card.deep > * {position: absolute; left: 24px;} .card.deep .top {right: 24px; top: 22px; line-height: 22px; flex-wrap: nowrap; white-space: nowrap;} .card.deep .word:not(.off) {opacity: calc(1 - 3 * var(--open));}
+.card.deep .value {top: calc(52px - 31px * var(--open)); left: calc(24px + var(--open) * (100% - 48px)); transform: translateX(calc(-100% * var(--open))) scale(calc(1 - .36 * var(--open))); transform-origin: 100% 0;}
+.card.deep .lines {top: 101px; opacity: calc(1 - 2.2 * var(--open));}
+.card.deep .pair {left: auto; right: 24px; top: 56px; width: min(150px, 40%); height: 96px; opacity: calc(1 - 2.2 * var(--open)); transform-origin: bottom; transform: scaleY(calc(1 - .25 * var(--open)));}
+.card.deep .pair i {position: absolute; width: calc(50% - 5px); border-radius: 5px; transition: top .9s cubic-bezier(.45, .05, .15, 1), bottom .9s cubic-bezier(.45, .05, .15, 1), background-color .9s;} .card.deep .pair i:nth-child(2) {right: 0;}
+.card.deep .pair b {position: absolute; left: -6px; right: -6px; height: 1px; background: #C9CFD7; transition: top .9s cubic-bezier(.45, .05, .15, 1);}
+.card .key {display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; transition: background-color .9s;}
+.card.deep .detail {right: 24px; top: 51px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 20px; opacity: calc(2.2 * var(--open) - .9); transform: translateY(calc(12px * (1 - var(--open)))); font-size: .84rem; line-height: 21px; color: var(--quiet); pointer-events: none;}
+.card.deep .row {display: contents;} .card.deep .row span {white-space: nowrap;} .card.deep .row span:not(:first-child) {text-align: right; color: var(--ink); font-variant-numeric: tabular-nums;} .card.deep .row:first-child span {font-size: .78rem; line-height: 18px; color: var(--quiet) !important;}
+.card.deep .own span {font-weight: 600; color: var(--ink);} .card.deep .own span.bad {color: var(--loss) !important;}
+.cards-hint {margin: -4px 8px 1rem; font-size: .84rem; color: var(--quiet);}
 .cards.four .word {width: 100%;}  /* on its own line in every card, so the numbers line up */
 @media (max-width: 1080px) {.block-container {padding-left: 1.75rem; padding-right: 1.75rem;}}
+@media (max-width: 1179px) {.cards.three {grid-template-columns: repeat(2, 1fr);}}  /* so the breakdown has room */
 @media (max-width: 900px) {  /* tablets: boxes sit under each other instead of being squeezed side by side */
-  .cards.four {grid-template-columns: repeat(2, 1fr);} .card svg {display: none;}
+  .cards.four {grid-template-columns: repeat(2, 1fr);}
   [data-testid="stTabPanel"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"], .st-key-explore > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"], .st-key-filters [data-testid="stHorizontalBlock"] {flex-wrap: wrap;}
   [data-testid="stTabPanel"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"], .st-key-explore > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {min-width: 100% !important;}
   .st-key-filters [data-testid="stColumn"] {min-width: calc(33.3% - 11px) !important; flex: 1 1 calc(33.3% - 11px) !important;}
@@ -57,7 +73,11 @@ h3 {padding-top: 0 !important;}
   .block-container {padding-left: 1rem; padding-right: 1rem;}
   [data-testid="stTabPanel"] > [data-testid="stVerticalBlock"], .st-key-explore {gap: 24px !important;}
   [data-testid="stTabPanel"] [data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"]:not([class*="st-key"]), .st-key-filters, .st-key-section-ask {padding: 18px 16px; border-radius: 18px;}
-  .cards.three {grid-template-columns: repeat(2, 1fr);} .cards {gap: 12px;} .card {padding: 16px 15px; border-radius: 18px;}
+  .cards.three {grid-template-columns: 1fr;}  /* one card to a row: night and day on the right, and it opens downwards like the cities */
+  .card.deep {height: calc(92px + 84px * var(--open));} .card.deep > * {left: 18px;} .card.deep .top, .card.deep .detail {right: 18px;} .card.deep .top {top: 14px;} .card.deep .detail {top: 42px;}
+  .card.deep .value {top: calc(42px - 29px * var(--open)); left: calc(18px + var(--open) * (100% - 36px));} .card.deep .lines {left: auto; right: 18px; top: 38px; text-align: right;}
+  .card.deep .pair, .card .key {display: none;}  /* night and day already fill the right side here */
+  .cards {gap: 12px;} .card {padding: 16px 15px; border-radius: 18px;}
   .card .value {font-size: 1.25rem;} .card .line {font-size: .78rem;} .card .top {font-size: .8rem;}
   .st-key-filters [data-testid="stColumn"] {min-width: calc(50% - 8px) !important; flex: 1 1 calc(50% - 8px) !important;}
 }
@@ -65,27 +85,33 @@ h3 {padding-top: 0 !important;}
 """
 
 
-def spark(values):
-    """A small line of the weekly values. It is hidden for fewer than 3 weeks."""
-    if values is None:
-        return ""
-    short = len(values) < 3
-    if short:
-        values = [0, 0, 0]
-    low, high = min(values), max(values)
-    points = [(4 + 76 * i / (len(values) - 1), 24 - 18 * ((v - low) / (high - low) if high > low else 0.5))
-              for i, v in enumerate(values)]
-    path = " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
-    x, y = points[-1]
-    return (f'<svg width="84" height="30" aria-hidden="true" class="{"off" if short else ""}"><polyline points="{path}" fill="none" stroke="{NIGHT}" '
-            f'stroke-width="2" stroke-linejoin="round"/><circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="{NIGHT}"/></svg>')
+def pair(night, day, full=0):
+    """The night number next to the day number, as two bars that start at zero. full: what a whole bar stands for, such as 100%."""
+    night, day = (0 if v is None or v != v else v for v in (night, day))
+    low, high = min(0, night, day), max(0, night, day, full)
+    at = lambda value: 100 * (high - value) / (high - low) if high > low else 100
+    return '<div class="pair" aria-hidden="true">' + "".join(
+        f'<i style="top:{at(max(0, value)):.2f}%;bottom:{100 - at(min(0, value)):.2f}%;background-color:{colour}"></i>'
+        for value, colour in ((night, LOSS if night < 0 else NIGHT), (day, LOSS if day < 0 else DAY))) + f'<b style="top:{at(0):.2f}%"></b></div>'
 
 
-def card(label, value, lines, word="", tone="", trend=None):
-    """tone colours the verdict word: 'good', 'bad' or nothing. 'off' hides it but keeps its place."""
+def card(label, value, lines, word="", tone="", detail=None, bars=""):
+    """tone colours the verdict word: 'good', 'bad' or nothing. 'off' hides it but keeps its place.
+
+    detail is what the card shows when you point at it, tap it or tab to it: rows of (name, night, day). A name that
+    starts with "=" is the card's own number: it stands out, and at the end it is the sum of the rows above it.
+    bars is the picture beside the number while the card is closed (see pair).
+    """
     body = "".join(f'<div class="line">{line}</div>' for line in lines)
-    return (f'<div class="card"><div class="top"><span>{label}</span><span class="word {tone}">{word}</span></div>'
-            f'<div class="main"><span class="value count">{value}</span>{spark(trend)}</div>{body}</div>')
+    top = f'<div class="top"><span>{label}</span><span class="word {tone}">{word}</span></div>'
+    if not detail:
+        return f'<div class="card">{top}<div class="main"><span class="value count">{value}</span></div>{body}</div>'
+    rows = "".join(
+        f'<div class="row{" own" if name[0] == "=" else ""}"><span>{name.lstrip("=")}</span>' + "".join(
+            f'<span{" class=bad" if name[0] == "=" and number[0] == chr(0x2212) else ""}>{number}</span>' for number in numbers) + "</div>"
+        for name, *numbers in detail)
+    return (f'<div class="card deep" tabindex="0">{top}<span class="value count">{value}</span><div class="lines">{body}</div>{bars}'
+            f'<div class="detail"><div class="row"><span></span><span>Night</span><span>Day</span></div>{rows}</div></div>')
 
 
 def show(cards, columns):

@@ -207,7 +207,6 @@ def choose_filters(con):
 
 def metric_cards(con, filters, m):
     with st.container(key="section-metrics"):
-        weekly = metrics.by_week(con, filters)
         split = {name: metrics.headline(con, {**filters, "is_night": [flag]}) for name, flag in (("Night", True), ("Day", False))}
 
         def written(show):
@@ -218,23 +217,47 @@ def metric_cards(con, filters, m):
         count, percent, exact = written("{:,}".format), written(lambda v: f"{v:.2f}%"), written(lambda v: rupees(v, 2))
 
         def lines(key, show):
-            return [f'{name} <b class="count{" bad" if key == "margin" and (part[key] or 0) < 0 else ""}">{show(part[key])}</b>' for name, part in split.items()]
+            colours = {"Night": charts.LOSS if key == "margin" and (split["Night"][key] or 0) < 0 else charts.NIGHT, "Day": charts.DAY}
+            return [f'<i class="key" style="background-color:{colours[name]}"></i>{name} <b class="count{" bad" if key == "margin" and (part[key] or 0) < 0 else ""}">{show(part[key])}</b>' for name, part in split.items()]
 
+        hidden = [metrics.behind(con, filters, at_night) for at_night in (True, False)]
+
+        def row(name, key, show):
+            return (name, *(show(side[key]) for side in hidden))
+
+        def own(name, key, show):
+            return (f"={name}", *(show(side[key]) for side in split.values()))
+
+        def pair(key, full=0):
+            return cards.pair(split["Night"][key], split["Day"][key], full)
+
+        few, share, minutes = written(lambda v: f"{v:.1f}"), written(lambda v: f"{v:.1f}%"), written(lambda v: f"{v:.1f} min")
+        total, store = m["orders"], written(lambda v: rupees(v, 2) if v else "\u2013")
         loss = "bad" if (split["Night"]["margin"] or 0) < 0 else "bad off"
         cards.show([
-            cards.card("Orders", count(m["orders"]), lines("orders", count), trend=list(weekly.orders)),
-            cards.card("Sales (GMV)", money(m["gmv"]), lines("gmv", money), trend=list(weekly.gmv)),
-            cards.card("Average order value (AOV)", exact(m["aov"]), lines("aov", exact), trend=list(weekly.aov)),
-            cards.card("Margin per order", exact(m["margin"]), lines("margin", exact), "Night loss", loss, list(weekly.margin)),
-            cards.card("Repeat rate", percent(m["repeat_rate"]), lines("repeat_rate", percent)),
-            cards.card("On time", percent(m["on_time"]), lines("on_time", percent), trend=list(weekly.on_time)),
+            cards.card("Orders", count(m["orders"]), lines("orders", count), detail=[
+                own("Orders", "orders", count), row("Customers", "customers", count), row("Orders per customer", "each", few),
+                ("Share of all orders", *(share(100 * side["orders"] / total if total else None) for side in split.values()))], bars=pair("orders")),
+            cards.card("Sales (GMV)", money(m["gmv"]), lines("gmv", money), detail=[
+                own("Sales", "gmv", money), row("Zippto keeps", "kept", money), row("Share it keeps", "kept_share", share), row("Refunded", "refunded", share)], bars=pair("gmv")),
+            cards.card("Average order value (AOV)", exact(m["aov"]), lines("aov", exact), detail=[
+                own("Average order", "aov", exact), row("Middle order", "middle", exact), row("1 in 10 is over", "big", exact)], bars=pair("aov")),
+            cards.card("Margin per order", exact(m["margin"]), lines("margin", exact), "Night loss", loss, [
+                row("Zippto keeps", "kept_each", exact), row("Rider and packaging", "delivery_cost", exact), row("Night store", "store_cost", store), own("Left over", "margin", exact)], pair("margin")),
+            cards.card("Repeat rate", percent(m["repeat_rate"]), lines("repeat_rate", percent), detail=[
+                own("Came back", "repeat_rate", percent), row("Ordered once", "once", percent), row("5 times or more", "five", percent)], bars=pair("repeat_rate", 100)),
+            cards.card("On time", percent(m["on_time"]), lines("on_time", percent), detail=[
+                own("On time", "on_time", percent), ("Promise", *(f"{metrics.PROMISE[at_night]} min" for at_night in (True, False))),
+                row("Average time", "minutes", minutes), row("When late, late by", "late_by", minutes)], bars=pair("on_time", 100)),
         ], "three")
+        st.markdown('<div class="cards-hint">Point at or tap a card to see what is behind its number.</div>', unsafe_allow_html=True)
         with st.expander("How these are worked out"):
             st.markdown(
                 "- **Margin per order:** 22% of the sale after discount, plus the delivery fee, minus rider, packaging and night store cost. Refunds are not included.\n"
                 "- **Repeat rate:** customers with 2 or more orders, out of customers with at least 1, within your filters.\n"
                 "- **On time:** each order against its own promise, which is 15 minutes at night and 10 by day.\n"
-                "- **Small lines:** the same number week by week.")
+                "- **Zippto keeps:** 22% of the sale after discount, plus the delivery fee.\n"
+                "- **Middle order:** half the orders are bigger and half are smaller. A few big orders pull the average above it.")
 
 
 def go_to(city=ALL_CITIES, store=ALL_STORES):

@@ -311,8 +311,8 @@ export default function () {
   };
   const focus = event => { if (event.target.matches?.(".read:focus-visible") && event.target !== chart) show(event.target, 0); };
   const blur = event => { if (event.target === chart) hide(); };   // not when another chart is already being read
-  // After a mouse click, let go of a city or a plan. Otherwise it stays open, and the next key pressed puts a ring around it.
-  const release = event => { if (event.pointerType === "mouse" && document.activeElement.matches(".city, .plan")) document.activeElement.blur(); };
+  // After a mouse click, let go of a city, a plan or a card. Otherwise it stays open, and the next key pressed puts a ring around it.
+  const release = event => { if (event.pointerType === "mouse" && document.activeElement.matches(".city, .plan, .card")) document.activeElement.blur(); };
   const leave = event => { if (event.pointerType === "mouse") hide(); };
 
   const prepare = setInterval(() => {                        // the charts can arrive a moment after this code
