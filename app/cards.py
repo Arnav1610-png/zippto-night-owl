@@ -19,6 +19,7 @@ STYLE = """
 [data-testid="stTabPanel"] [data-testid="stHorizontalBlock"] {gap: 24px;}
 [data-testid="stTabPanel"] [data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"]:not([class*="st-key"]) {padding: 24px 26px;}
 [data-testid="stTabPanel"] li {margin-bottom: .5rem;}
+.st-key-section-what-if > [data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"] {padding: 0 !important;}  /* st.fragment adds this layer */
 .st-key-filters [data-testid="stHorizontalBlock"], .st-key-section-ask [data-testid="stHorizontalBlock"] {gap: 16px !important;}
 [data-testid="stHeader"] {background: transparent;}
 [data-testid="stHeader"] button, [data-testid="stHeader"] a, [data-testid="stHeader"] span {color: #8FA6C4 !important;}
@@ -99,8 +100,47 @@ h3 {padding-top: 0 !important;}
   .city svg {grid-area: chart;} .city .gap {margin: 0; line-height: 19px;} .city .needs {display: block; margin: 0;}
   .city .more {top: 152px; left: 18px; right: 18px; width: auto;}
 }
-@media (prefers-reduced-motion: reduce) {.city, .city *, .hours * {transition: none !important;}}
-[data-testid="stElementContainer"]:has(> .st-key-hour-readout), .st-key-hour-readout {position: absolute;}  /* takes no room */
+/* The plans. The bar slides to the new result, and a grey block stays behind to show where it was on the cost sheet. */
+.plans {margin-bottom: 1rem; --slide: .9s cubic-bezier(.45, .05, .15, 1);}
+.plan {display: grid; grid-template-columns: 196px minmax(0, 1fr) 118px; column-gap: 18px; align-items: center; height: 64px; outline: none;}
+.plan.head {height: 26px;} .plan:focus-visible {box-shadow: 0 0 0 2px %(night)s; border-radius: 6px;}
+.plan .name, .plan .result {position: relative; font-size: .92rem; line-height: 20px; color: #59616B; white-space: nowrap;}
+.plan .result {text-align: right; font-variant-numeric: tabular-nums;} .plan.ours .name, .plan.ours .result {font-weight: 600; color: #16191D;}
+.plan .under {position: absolute; top: 100%%; left: 0; font-size: .78rem; font-weight: 400; line-height: 17px; color: #59616B; transition: opacity .3s;}
+.plan .result .under {left: auto; right: 0; font-weight: 500; color: %(loss)s; opacity: 0; transition: opacity .5s;} .plan.moved .result .under {opacity: 1;}
+.plan .spread {opacity: 0;} .plan:hover .spread, .plan:focus .spread, .plan:hover .bars .reach, .plan:focus .bars .reach {opacity: 1;}
+.plan:hover .tag, .plan:focus .tag {opacity: 0;}
+.plan .bars {position: relative; height: 100%%;} .plan .bars i {position: absolute; top: 50%%; transform: translateY(-50%%);}
+.plan .bars .zero {top: 0; height: 100%%; width: 1.5px; background: #16191D; transform: translateX(-50%%);}
+.plan .bars .was {height: 32px; border-radius: 4px; background: #DCE2E9; opacity: 0; transition: opacity .5s;} .plan.moved .bars .was {opacity: 1;}
+.plan .bars .bar {height: 16px; border-radius: 3px; background: #9DB5CE; transition: left var(--slide), right var(--slide), background var(--slide);}
+.plan .bars .bar.loss {background: #E5A79F;} .plan.ours .bars .bar {background: %(night)s;} .plan.ours .bars .bar.loss {background: %(loss)s;}
+.plan .bars .reach {height: 2px; background: #16191D; opacity: 0; transition: opacity .3s, left var(--slide), right var(--slide);}
+.plan .stop {position: absolute; bottom: 6px; transform: translateX(-50%%); font-size: .78rem; color: #59616B; white-space: nowrap;}
+.plans .key {margin: 10px 0 0; opacity: 0; transition: opacity .5s;} .plans .key .bar {transition: background .5s;} .plans.moved .key {opacity: 1;} .plans .key .was {background: #DCE2E9;} .plans .key .bar {background: %(night)s;} .plans .key .bar.loss {background: %(loss)s;}
+/* Texts that take turns: all of them lie in the same spot, so the box never changes size, and one fades into the next. */
+.turns {display: grid;} .turns > * {grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity .22s ease-in, visibility 0s .22s;}
+.turns > .on {opacity: 1; visibility: visible; transition: opacity .45s ease-out .2s, visibility 0s .2s;}
+.finding {padding-bottom: 1rem; font-size: 1.05rem; font-weight: 600; line-height: 1.2; color: #16191D;}  /* looks like st.subheader */
+.st-key-what-if button {transition: background-color .3s, color .3s, border-color .3s !important;}
+.means {margin: 2px 0 1.4rem; font-size: .84rem; line-height: 1.5; color: #59616B;} .means b {display: block; font-weight: 600; color: %(loss)s;}
+.limits {display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px 32px; margin: 4px 0 1.5rem;}
+.limit {border-top: 1px solid #D5DAE0; padding-top: 14px; font-size: .84rem; line-height: 1.55; color: #59616B;}
+.limit .number {font-size: 1.5rem; font-weight: 600; line-height: 1.3; color: #16191D; margin: 2px 0 8px;} .limit .unit {font-size: .84rem; font-weight: 400; color: #59616B;}
+@media (max-width: 900px) {
+  .limits {grid-template-columns: repeat(2, 1fr);}
+  .st-key-what-if [data-testid="stHorizontalBlock"] {flex-wrap: wrap;} .st-key-what-if [data-testid="stColumn"] {min-width: 100%% !important;} 
+}
+@media (max-width: 640px) {
+  .limits {grid-template-columns: 1fr; gap: 20px;}
+  .means {margin-bottom: 1rem;}
+  .plans {display: flex; flex-direction: column;} .plan {order: 2;} .plan.head {order: 0;} .plan.ours {order: 1;} .plans .key {order: 3;}  /* our plan first, next to the buttons */
+  .plan {grid-template: "name result" 40px "bars bars" 34px / minmax(0, 1fr) auto; height: auto; gap: 2px 8px; margin-bottom: 14px; align-items: start;}
+  .plan .bars {grid-area: bars;} .plan .result {grid-area: result;} .plan .name, .plan .result {font-size: .86rem;}
+  .plan.head {grid-template: "bars bars" 22px / minmax(0, 1fr) auto; margin: 0;} .plan.head > span:empty {display: none;} .plan .stop {transform: translateX(calc(-100%% + 24px));}
+}
+@media (prefers-reduced-motion: reduce) {.plan *, .turns > *, .plans .key {transition: none !important;} .city, .city *, .hours * {transition: none !important;}}
+.st-key-hour-readout, .st-key-count-numbers {position: absolute;}  /* takes no room */
 .cards {display: grid; gap: 20px; margin-bottom: 1rem;}  /* Streamlit pulls whatever follows up by 1rem */
 .cards.three {grid-template-columns: repeat(3, 1fr);} .cards.four {grid-template-columns: repeat(4, 1fr);}
 .card {border: 1px solid #E3E6EA; border-radius: 8px; padding: 20px 22px; min-width: 0;}
@@ -174,6 +214,94 @@ def hero(title, text, hours, night_note, day_note):
     return (f'<div class="hero"><div class="band"></div><h1 class="title">{title}</h1><p>{text}</p>'
             f'<div class="strip"><div class="hours" role="img" aria-label="{description}">{"".join(bars)}<div class="zero"></div>'
             f'<div class="note">{night_note}</div><div class="note day">{day_note}</div><div class="readout"></div></div><div class="ticks">{ticks}</div></div></div>')
+
+
+def plans(rows, lowest, highest):
+    """One bar for each plan, on one scale that never changes, so a longer bar always means more money.
+
+    rows: (name, now, before, ours). now is (middle, low, high) in rupees; before is the result on the cost sheet.
+    """
+    lakh = lambda value: f"{rupees(value / 1e5, 2)} lakh"
+    at = lambda value: 100 * (value - lowest) / (highest - lowest)
+    between = lambda a, b: f"left:{at(min(a, b)):.2f}%;right:{100 - at(max(a, b)):.2f}%"
+    body, any_moved = [], False
+    ours_now = " loss" if next(now[0] for _, now, _, ours in rows if ours) < 0 else ""
+    for name, (middle, low, high), before, ours in rows:
+        moved = abs(middle - before) >= 500  # less than 0.01 lakh would show as no change
+        any_moved = any_moved or moved
+        spread = f"95% range {rupees(low / 1e5, 2)} to {lakh(high)}" if low != high else "What really happened"
+        body.append(
+            f'<div class="plan{" ours" if ours else ""}{" moved" if moved else ""}" tabindex="0">'
+            f'<div class="name">{name}<span class="under tag">{"Our plan" if ours else ""}</span><span class="under spread">{spread}</span></div>'
+            f'<div class="bars"><i class="was" style="{between(0, before)}"></i><i class="bar{" loss" if middle < 0 else ""}" style="{between(0, middle)}"></i>'
+            f'<i class="reach" style="{between(low, high)}"></i><i class="zero" style="left:{at(0):.2f}%"></i></div>'
+            f'<div class="result"><span class="count">{rupees(middle / 1e5, 2)}</span> lakh<span class="under"><span class="count">{rupees(abs(middle - before) / 1e5, 2)}</span> lakh {"better" if middle > before else "worse"}</span></div></div>')
+    return (f'<div class="plans{" moved" if any_moved else ""}"><div class="plan head"><span></span><div class="bars">'
+            f'<span class="stop" style="left:{at(0):.2f}%">Stop all nights: \u20b90</span></div><span></span></div>{"".join(body)}'
+            f'<div class="key"><span><i class="was"></i>On the cost sheet</span><span><i class="bar{ours_now}"></i>With your choice</span></div></div>')
+
+
+def turns(texts, chosen, kind):
+    """All the texts a spot can show, stacked, with the chosen one visible. Screen readers get only that one.
+
+    kind is "finding" for a title or "means" for an explanation. Streamlit rebuilds real h3 tags, so a title is a div with a heading role.
+    """
+    role = ' role="heading" aria-level="3"' if kind == "finding" else ""
+    return f'<div class="turns {kind}"{role}>' + "".join(
+        f'<div class="on">{text}</div>' if i == chosen else f'<div aria-hidden="true">{text}</div>' for i, text in enumerate(texts)) + "</div>"
+
+
+COUNT_JS = """
+// When a number in the plans changes, count from the old one to the new one in step with its bar.
+const LENGTH = 900, EASING = "cubic-bezier(.45, .05, .15, 1)";   // the same as --slide in the page's style
+const read = text => parseFloat(text.replace("\u2212", "-").replace(/[^0-9.-]/g, ""));
+const write = value => (value < -0.004 ? "\u2212" : "") + "\u20b9" + Math.abs(value).toFixed(2);
+
+export default function () {
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const seen = new WeakMap();                                  // each number: what is on screen, and its clock
+  const check = () => document.querySelectorAll(".plan .count").forEach(number => {
+    const known = seen.get(number), text = number.textContent;
+    if (!known) { seen.set(number, { text, value: read(text) }); return; }
+    if (text === known.text) return;                           // our own writing, or nothing new
+    const from = known.value, to = read(text);
+    known.clock?.cancel();
+    if (calm) { Object.assign(known, { text, value: to }); return; }
+    const clock = known.clock = new Animation(new KeyframeEffect(null, null, { duration: LENGTH, easing: EASING, fill: "both" }));
+    const step = () => {
+      if (known.clock !== clock) return;                       // a newer click took over
+      const part = clock.effect.getComputedTiming().progress ?? 1;
+      known.value = from + (to - from) * part;
+      known.text = write(known.value);
+      number.firstChild.nodeValue = known.text;
+      if (part < 1) requestAnimationFrame(step);
+    };
+    clock.play();
+    step();                                                    // before the browser draws, so the new number never flashes
+  });
+  const watcher = new MutationObserver(check);
+  const waiting = setInterval(() => {
+    const plans = document.querySelector(".plans");
+    if (!plans) return;
+    clearInterval(waiting);
+    check();
+    watcher.observe(plans.closest('[data-testid="stTabPanel"]'), { childList: true, characterData: true, subtree: true });
+  }, 100);
+  return () => { clearInterval(waiting); watcher.disconnect(); };
+}
+"""
+_count = st.components.v2.component("zippto_count", js=COUNT_JS, isolate_styles=False)
+
+
+def count_numbers():
+    """Call this once, outside the box whose numbers change."""
+    _count(key="count-numbers")
+
+
+def limits(items):
+    """The numbers that would change the decision: (what, number, unit, why)."""
+    return '<div class="limits">' + "".join(
+        f'<div class="limit">{what}<div class="number">{number} <span class="unit">{unit}</span></div>{why}</div>' for what, number, unit, why in items) + "</div>"
 
 
 HOURS_JS = """

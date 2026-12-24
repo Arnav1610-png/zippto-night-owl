@@ -74,6 +74,56 @@ COST_VIEWS = {("Nothing", "22%"): "Official", ("22%", "22%"): "Refunds cost 22%"
               ("All of it", "All of it"): "All discounts, refunds cost 100%"}
 
 
+REFUND_MEANS = {"Nothing": "This is the cost sheet's rule. It leaves refunds out.",
+                "22%": "Zippto gives back only the 22% of the sale it keeps.",
+                "All of it": "Zippto pays the customer back in full, out of its own money."}
+DISCOUNT_MEANS = {"22%": "This is the cost sheet's rule. It counts 22% of each discount.",
+                  "All of it": "Zippto pays for the whole discount itself."}
+
+
+FINDINGS = ["Charging everyone and pausing two cities turns the loss into a small gain",
+            "On these costs, Bengaluru still gains but Mumbai drags the pair towards zero",
+            "On these costs, even Bengaluru alone only about breaks even",
+            "On these costs, every version of night delivery loses money"]
+
+
+def show_means(means, chosen, view, options):
+    """What a choice means. The two costs simply add up, so it can also say what it takes off our plan by itself."""
+    texts = []
+    for choice, meaning in means.items():
+        taken = options["Official"]["C"][0] - options[view(choice)]["C"][0]
+        texts.append(meaning + (f"<b>That takes {lakh(taken)} off our plan.</b>" if taken else ""))
+    st.markdown(cards.turns(texts, list(means).index(chosen), "means"), unsafe_allow_html=True)
+
+
+@st.fragment  # a click here redraws only this box, so the bars start moving at once
+def what_if(d):
+    """What the result becomes if refunds and discounts cost Zippto more than its cost sheet says."""
+    options = d["options"]
+    sheet = options["Official"]
+    with st.container(border=True):
+        # Read the choices first, so everything is drawn once and in order. Filling gaps later made the box jump.
+        refund_cost, discount_cost = st.session_state.get("refund_cost", "Nothing"), st.session_state.get("discount_cost", "22%")
+        o = options[COST_VIEWS[refund_cost, discount_cost]]
+        finding = 0 if o["C"][1] > 0 else 1 if o["Bengaluru only"][1] > 0 else 2 if o["Bengaluru only"][2] > 0 else 3
+        st.markdown(cards.turns(FINDINGS, finding, "finding"), unsafe_allow_html=True)
+        st.caption("The cost sheet leaves out refunds and counts only part of each discount. Choose what Zippto really pays.")
+        with st.container(key="what-if"):
+            left, right = st.columns([1, 2.5], gap="large")
+        with left:
+            st.segmented_control("On a refund, Zippto loses", list(REFUND_MEANS), default="Nothing", required=True, key="refund_cost")
+            show_means(REFUND_MEANS, refund_cost, lambda choice: COST_VIEWS[choice, "22%"], options)
+            st.segmented_control("On a discount, Zippto pays", list(DISCOUNT_MEANS), default="22%", required=True, key="discount_cost")
+            show_means(DISCOUNT_MEANS, discount_cost, lambda choice: COST_VIEWS["Nothing", choice], options)
+
+        every = [value for view in options.values() for plan in view.values() for value in plan]
+        right.markdown(cards.plans([
+            (name, o[plan], sheet[plan][0], plan == "C") for name, plan in (
+                ("Keep as is", "A"), ("All 4 cities, all pay", "B"), ("Bengaluru + Mumbai, all pay", "C"), ("Bengaluru only, all pay", "Bengaluru only"))],
+            min(every), max(every)), unsafe_allow_html=True)
+        st.caption("Night margin over the same 8 weeks. Point at or tap a plan for its 95% range. The city cards above use the cost sheet's rule.")
+
+
 def answer_page(r):
     d, f = r["decision"], r["forecast"]
     refund, discount, trial = d["refund_limit"], d["discount_limit"], d["break_even"]
@@ -93,41 +143,22 @@ def answer_page(r):
         st.caption("One square is one order at one store on one night, estimated from customers who always paid. "
                    "Point at or tap a city to see its money.")
 
-    left, right = st.columns([1.2, 1])
-    with left.container(border=True, height="stretch"):
-        heading = st.empty()
-        c = st.container(horizontal=True, gap="medium", key="cost-choices")  # moves to two lines when there is no room
-        refund_cost = c.segmented_control("Refund value Zippto loses", ["Nothing", "22%", "All of it"], default="Nothing",
-                                          required=True, key="refund_cost")
-        discount_cost = c.segmented_control("Share of discounts Zippto pays", ["22%", "All of it"], default="22%",
-                                            required=True, key="discount_cost")
-        o = d["options"][COST_VIEWS[refund_cost, discount_cost]]
-        if o["C"][1] > 0:
-            heading.subheader("Charging everyone and pausing two cities turns the loss into a small gain")
-        elif o["Bengaluru only"][1] > 0:
-            heading.subheader("On these costs, Bengaluru still gains but Mumbai drags the pair towards zero")
-        elif o["Bengaluru only"][2] > 0:
-            heading.subheader("On these costs, even Bengaluru alone only about breaks even")
-        else:
-            heading.subheader("On these costs, every version of night delivery loses money")
-        st.plotly_chart(charts.options([
-            ("Keep as is", *o["A"]), ("All 4 cities, all pay", *o["B"]),
-            ("Bengaluru + Mumbai, all pay", *o["C"]), ("Bengaluru only, all pay", *o["Bengaluru only"]),
-            ("Stop all nights", *o["D"])]), width="stretch", config={"displayModeBar": False})
-        st.caption("Night margin over the same 8 weeks. Lines show the 95% range. The first choice in each row is the cost sheet's own rule.")
-    with right.container(border=True, height="stretch"):
+    with st.container(key="section-what-if"):
+        what_if(d)
+    cards.count_numbers()
+
+    with st.container(key="section-limits"):
         st.subheader("What would change this answer")
-        st.markdown(
-            f"- **Refunds.** The cost sheet leaves them out. Bengaluru stays ahead until they cost "
-            f"{100 * refund['Bengaluru only']:.0f}% of their value. With Mumbai, the limit is {100 * refund['C']:.0f}%.\n"
-            f"- **Discounts.** The cost sheet counts only 22% of each one. Bengaluru stays ahead until Zippto pays "
-            f"{100 * discount['Bengaluru only']:.0f}% of them. With Mumbai, the limit is {100 * discount['C']:.0f}%.\n"
-            f"- **Mumbai's trial.** It has about a {100 * trial['Mumbai']['trial_chance']:.0f}% chance of passing. If it averages fewer than "
-            f"{trial['Mumbai']['needed']:.1f} orders per store each night from 4 to 31 January 2027, pause it. "
-            f"The same rule applies to Bengaluru at {trial['Bengaluru']['needed']:.1f}.\n"
-            f"- **Store costs.** Pausing pays only if at least "
-            f"{100 * max(d['break_even'][c]['saving_needed'] for c in ('Gurugram', 'Hyderabad')):.0f}% of the night store cost really goes away.\n"
-            f"- **Day orders.** They didn't fall when nights began, so we assume they won't change if nights stop. No city has tested that.")
+        st.markdown(cards.limits([
+            ("Refunds", f"{100 * refund['Bengaluru only']:.0f}%", "of their value",
+             f"If refunds cost Zippto more than this, even Bengaluru loses money. With Mumbai, the limit is {100 * refund['C']:.0f}%."),
+            ("Discounts", f"{100 * discount['Bengaluru only']:.0f}%", "of each one",
+             f"If Zippto pays more than this, even Bengaluru loses money. With Mumbai, the limit is {100 * discount['C']:.0f}%."),
+            ("Mumbai's trial", f"{trial['Mumbai']['needed']:.1f}", "orders a night",
+             f"If each store averages fewer from 4 to 31 January 2027, pause Mumbai. Bengaluru's limit is {trial['Bengaluru']['needed']:.1f}."),
+            ("Store costs", f"{100 * max(trial[c]['saving_needed'] for c in ('Gurugram', 'Hyderabad')):.0f}%", "of the store cost",
+             "At least this much of the night store cost must stop when a city pauses, or pausing doesn't pay.")]), unsafe_allow_html=True)
+        st.caption("We also assume day orders stay the same if nights stop. They didn't fall when nights began, but no city has tested it.")
 
     weekly = [sum(f["weekly"][c][str(w)] for c in f["weekly"]) for w in range(1, 9)]
     predicted = [sum(f["forecast"][c][str(w)] for c in f["forecast"]) for w in range(9, 13)]
