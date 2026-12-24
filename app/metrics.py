@@ -71,26 +71,28 @@ def by_week(con, filters):
         FROM orders WHERE {condition} GROUP BY week_start ORDER BY week_start""", values).df()
 
 
-def stores(con, filters):
-    """One row per store, worst night margin first. Stores with no nights come last."""
+def places(con, filters, column):
+    """The six metrics for every city or every store, plus how its nights do. Worst night margin first, no nights last."""
     condition, values = where(filters)
     return con.execute(f"""
-        SELECT store_id, city, count(*) AS orders,
-               count(*) FILTER (WHERE is_night) / nullif(count(DISTINCT order_date) FILTER (WHERE is_night), 0)
-                   AS orders_per_night,
+        WITH chosen AS (SELECT * FROM orders WHERE {condition}),
+        customers AS (SELECT {column}, customer, count(*) AS n FROM chosen GROUP BY {column}, customer),
+        repeats AS (SELECT {column}, 100.0 * count(*) FILTER (WHERE n >= 2) / count(*) AS repeat_rate
+                    FROM customers GROUP BY {column})
+        SELECT {column} AS place, count(*) AS orders, sum(gmv) AS gmv, avg(gmv) AS aov, avg(margin) AS margin,
+               any_value(repeat_rate) AS repeat_rate, 100.0 * avg(on_time::INT) AS on_time,
                avg(margin) FILTER (WHERE is_night) AS night_margin,
-               avg(margin) FILTER (WHERE NOT is_night) AS day_margin,
-               100.0 * avg(on_time::INT) AS on_time
-        FROM orders WHERE {condition}
-        GROUP BY store_id, city ORDER BY night_margin NULLS LAST, store_id""", values).df()
+               count(*) FILTER (WHERE is_night) / nullif(count(DISTINCT (store_id, order_date)) FILTER (WHERE is_night), 0)
+                   AS orders_per_night
+        FROM chosen JOIN repeats USING ({column})
+        GROUP BY {column} ORDER BY night_margin NULLS LAST, place""", values).df()
 
 
-def nights(con, filters, store_id):
-    """One store, night by night."""
+def dates(con, filters, at_night=True):
+    """Night by night, or day by day. Repeat rate is left out: it needs more than one night."""
     condition, values = where(filters)
     return con.execute(f"""
-        SELECT order_date AS night, count(*) AS orders, sum(gmv) AS gmv,
-               sum(margin) + sum(store_cost) AS margin_before_store_cost,
-               sum(store_cost) AS store_cost, sum(margin) AS margin
-        FROM orders WHERE {condition} AND is_night AND store_id = ?
-        GROUP BY order_date ORDER BY order_date""", values + [store_id]).df()
+        SELECT order_date AS date, count(*) AS orders, sum(gmv) AS gmv, avg(gmv) AS aov, avg(margin) AS margin,
+               100.0 * avg(on_time::INT) AS on_time, sum(margin) AS total
+        FROM orders WHERE {condition} AND is_night = ?
+        GROUP BY order_date ORDER BY order_date""", values + [at_night]).df()

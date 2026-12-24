@@ -98,14 +98,16 @@ def orders_against_break_even(cities):
     return fig
 
 
-def store_nights(rows):
-    """rows: night and margin for one store."""
+def by_date(rows, at_night=True):
+    """rows: date, orders and total margin, for one store, one city or all of them."""
+    when = "night" if at_night else "day"
     fig = go.Figure(go.Bar(
-        x=rows.night, y=rows.margin, marker_color=[LOSS if m < 0 else NIGHT for m in rows.margin],
-        customdata=rows.orders, hovertemplate="%{x|%d %b}<br>%{customdata} orders<br>\u20b9%{y:,.0f}<extra></extra>"))
-    _style(fig, 260)
+        x=rows.date, y=rows.total, marker_color=[LOSS if t < 0 else NIGHT if at_night else DAY for t in rows.total],
+        customdata=[[f"{n:,}", rupees(t)] for n, t in zip(rows.orders, rows.total)],
+        hovertemplate="%{x|%d %b}<br>%{customdata[0]} orders<br>%{customdata[1]}<extra></extra>"))
+    _style(fig, 240)
     fig.update_layout(bargap=0.25, barcornerradius=2)
-    fig.update_yaxes(tickformat=",", title="Margin for the night, \u20b9", title_font_color=QUIET)
+    fig.update_yaxes(tickformat=",", nticks=6, title=f"Margin for the {when}, \u20b9", title_font_color=QUIET)
     fig.update_xaxes(tickformat="%d %b", nticks=8)
     return fig
 

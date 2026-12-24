@@ -63,6 +63,42 @@ parts = metrics.night_parts(app, since)
 check("Night bridge adds up to the margin", abs(sum(v for _, v in parts[:-1]) - parts[-1][1]) < 1e-6
       and round(parts[-1][1], 2) == -21.52)
 
+# The drill-down: every city, store and night against the main tables, with and without other filters.
+PLACES = """
+    WITH chosen AS (
+        SELECT o.*, m.margin FROM orders o JOIN order_margin m USING (order_id)
+        JOIN experiment e ON e.customer_id = o.customer_id WHERE {0}
+    ), people AS (SELECT {1} AS place, customer_id, count(*) AS n FROM chosen GROUP BY ALL),
+    repeats AS (SELECT place, 100.0 * sum((n > 1)::INT) / count(*) AS repeat_rate FROM people GROUP BY place),
+    nights AS (SELECT {1} AS place, store_id, order_date, count(*) AS orders, sum(margin) AS margin FROM chosen WHERE order_hour < 4 GROUP BY ALL),
+    night AS (SELECT place, sum(margin) / sum(orders) AS margin, avg(orders) AS orders FROM nights GROUP BY place)
+    SELECT c.{1}, count(*), sum(c.gmv), sum(c.gmv) / count(*), sum(c.margin) / count(*), any_value(r.repeat_rate),
+           100.0 * count(*) FILTER (WHERE c.delivered_minutes <= c.promised_minutes) / count(*), any_value(night.margin), any_value(night.orders)
+    FROM chosen c JOIN repeats r ON r.place = c.{1} LEFT JOIN night ON night.place = c.{1} GROUP BY c.{1}"""
+DATES = """
+    SELECT o.order_date, count(*), sum(o.gmv), sum(o.gmv) / count(*), sum(m.margin) / count(*),
+           100.0 * count(*) FILTER (WHERE o.delivered_minutes <= o.promised_minutes) / count(*), sum(m.margin)
+    FROM orders o JOIN order_margin m USING (order_id) JOIN experiment e ON e.customer_id = o.customer_id
+    WHERE {0} AND o.order_hour < 4 GROUP BY 1"""
+
+
+def same(table, direct):
+    """The same rows with the same numbers, in any order. Empty matches empty."""
+    ours = {str(row[0])[:10]: [None if v != v else float(v) for v in row[1:]] for row in table.itertuples(index=False)}
+    theirs = {str(row[0])[:10]: [None if v is None else float(v) for v in row[1:]] for row in direct}
+    return ours.keys() == theirs.keys() and len(ours) > 0 and all(
+        (a is None and b is None) or (a is not None and b is not None and abs(a - b) < 0.005) for k in ours for a, b in zip(ours[k], theirs[k], strict=True))
+
+
+for name, filters, sql in [COMBINATIONS[0], COMBINATIONS[2], COMBINATIONS[3], COMBINATIONS[5]]:
+    for column in ("city", "store_id"):
+        table = metrics.places(app, {**since, **filters}, column)
+        check(f"Drill-down by {column.split('_')[0]}: {name}", same(table, full.execute(PLACES.format(sql, column)).fetchall()), f" ({len(table)} rows)")
+for place, extra, sql in [("all cities", {}, "TRUE"), ("Hyderabad", {"city": ["Hyderabad"]}, "o.city = 'Hyderabad'"), ("SHYD02", {"store_id": ["SHYD02"]}, "o.store_id = 'SHYD02'"),
+                          ("SBEN01, control group", {"store_id": ["SBEN01"], "experiment_group": ["control"]}, "o.store_id = 'SBEN01' AND e.experiment_group = 'control'")]:
+    table = metrics.dates(app, {**since, **extra})
+    check(f"Drill-down by night: {place}", same(table, full.execute(DATES.format(sql)).fetchall()), f" ({len(table)} nights)")
+
 # 2. The chat: 8 questions it should answer, 4 it should decline.
 ANSWERS = [
     ("Which city loses the most money at night?", "Night margin per order by city", "Hyderabad"),
@@ -134,7 +170,23 @@ check("Our plan's tile matches the report", all(shows(text) for text in (f'huge"
 weeks = json.loads((ROOT / "app" / "data" / "results.json").read_text(encoding="utf-8"))["experiment"]["weekly"]
 check("Lift tile shows every week", all(shows(f"<b>Week {w['week']}</b><b>{abs(w['lift']) if abs(w['lift']) < 0.05 else w['lift']:.1f}%</b>") for w in weeks))
 check("Questions in the small chat tile are real chat questions", all(shows(f'target="_self">{q}</a>') for q in (ask.EXAMPLES[0], ask.EXAMPLES[2], ask.EXAMPLES[3])))
+
+
+def drilled(title, rows):
+    return not page.exception and any(title == block.value for block in page.subheader) and len(page.dataframe[0].value) == rows
+
+
+check("Drill-down starts with the four cities", drilled("All stores together lost money on 56 of 56 nights", 4))
+page.selectbox(key="choose_city").select("Hyderabad").run()
+check("Drill-down opens a city's stores", drilled("Hyderabad lost money on 56 of 56 nights", 7))
+page.selectbox(key="choose_store").select("SHYD02").run()
+check("Drill-down opens a store's nights", drilled("SHYD02 lost money on 55 of 56 nights", 56))
+page.button(key="to_city").click().run()
+check("Drill-down goes back to the city", drilled("Hyderabad lost money on 56 of 56 nights", 7))
+page.selectbox(key="choose_store").select("SHYD04").run()
+check("A store that is closed at night shows its days", drilled("SHYD04 made money on 56 of 56 days", 56))
 page.multiselect(key="city").select("Mumbai").run()
+check("Drill-down steps back when a filter leaves the city out", not page.exception and list(page.dataframe[0].value["place"]) == ["Mumbai"])
 check("Page reacts to the city filter", not page.exception and shows("53,326"))
 page.text_input(key="question").set_value("How many orders came from Delhi?").run()
 check("Page declines a question it can't answer", not page.exception and any("can't answer" in box.value for box in page.info))
@@ -147,5 +199,6 @@ check("Discount choice changes the answer", not page.exception and shows('<div c
 check("Discount choice shows the change from the cost sheet", shows('<div class="on">Zippto pays for the whole discount') and shows("That takes \u20b91.50 lakh off our plan") and shows("\u20b91.50</span> lakh worse"))
 page.button(key="clear").click().run()
 check("Clear button removes the filters", not page.exception and shows("173,726") and not page.multiselect(key="city").value)
+check("Clear button closes the drill-down", drilled("All stores together lost money on 56 of 56 nights", 4))
 print(f"\nFinished: {ran - failed} of {ran} passed")
 sys.exit(1 if failed else 0)

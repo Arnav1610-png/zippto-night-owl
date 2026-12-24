@@ -31,6 +31,10 @@ STYLE = f"""
 [data-testid="stHeader"] button, [data-testid="stHeader"] a, [data-testid="stHeader"] span {color: #7F90AB !important;}
 [data-testid="stToolbarActionButtonIcon"] {filter: invert(0.55);}
 h3 {padding-top: 0 !important;}
+/* The path of the drill-down: the steps you can go back to are blue, and the one you are on is black. */
+.st-key-drill-path {gap: 0 !important;} .st-key-drill-path button {min-height: 0; padding: 0;} .st-key-drill-path button p {font-size: .92rem; color: var(--night); font-weight: 600;}
+.st-key-drill-path button:disabled p {color: var(--ink);} .st-key-drill-path button:not(:disabled):hover p {text-decoration: underline; text-underline-offset: 4px;}
+.st-key-drill-path > * + *::before {content: "\\203A"; margin: 0 12px; color: var(--quiet);} .st-key-drill-path > * {display: flex; align-items: center;}
 .cards {display: grid; gap: 18px; margin-bottom: 1rem;}  /* Streamlit pulls whatever follows up by 1rem */
 .cards.three {grid-template-columns: repeat(3, 1fr);} .cards.four {grid-template-columns: repeat(4, 1fr);}
 .card {padding: 22px 24px; min-width: 0;}
@@ -44,10 +48,8 @@ h3 {padding-top: 0 !important;}
 @media (max-width: 1080px) {.block-container {padding-left: 1.75rem; padding-right: 1.75rem;}}
 @media (max-width: 900px) {  /* tablets: boxes sit under each other instead of being squeezed side by side */
   .cards.four {grid-template-columns: repeat(2, 1fr);} .card svg {display: none;}
-  [data-testid="stTabPanel"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
-  .st-key-section-stores [data-testid="stHorizontalBlock"], .st-key-filters [data-testid="stHorizontalBlock"] {flex-wrap: wrap;}
-  [data-testid="stTabPanel"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
-  .st-key-section-stores [data-testid="stColumn"] {min-width: 100% !important;}
+  [data-testid="stTabPanel"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"], .st-key-filters [data-testid="stHorizontalBlock"] {flex-wrap: wrap;}
+  [data-testid="stTabPanel"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {min-width: 100% !important;}
   .st-key-filters [data-testid="stColumn"] {min-width: calc(33.3% - 11px) !important; flex: 1 1 calc(33.3% - 11px) !important;}
 }
 @media (max-width: 640px) {

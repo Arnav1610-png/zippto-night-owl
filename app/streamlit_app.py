@@ -174,6 +174,7 @@ FILTER_DEFAULTS = {"period": "Since launch", "city": [], "band": [], "week": [],
 def clear_filters():
     for key, value in FILTER_DEFAULTS.items():
         st.session_state[key] = value
+    back_to(None)
 
 
 def choose_filters(con):
@@ -223,7 +224,7 @@ def metric_cards(con, filters, m):
         cards.show([
             cards.card("Orders", f"{m['orders']:,}", lines("orders", lambda v: f"{v:,}"), trend=list(weekly.orders)),
             cards.card("Sales (GMV)", money(m["gmv"]), lines("gmv", money), trend=list(weekly.gmv)),
-            cards.card("Average order value", exact(m["aov"]), lines("aov", exact), trend=list(weekly.aov)),
+            cards.card("Average order value (AOV)", exact(m["aov"]), lines("aov", exact), trend=list(weekly.aov)),
             cards.card("Margin per order", exact(m["margin"]), lines("margin", exact), word, tone, list(weekly.margin)),
             cards.card("Repeat rate", percent(m["repeat_rate"]), lines("repeat_rate", percent)),
             cards.card("On time", percent(m["on_time"]), lines("on_time", percent), trend=list(weekly.on_time)),
@@ -236,32 +237,81 @@ def metric_cards(con, filters, m):
                 "- **Small lines:** the same number week by week.")
 
 
-def store_section(con, filters):
-    table = metrics.stores(con, filters)
-    has_nights = table.night_margin.notna().any()
-    st.subheader("Pick a store to see its nights" if has_nights else "Stores")
-    columns = {
-        "store_id": "Store", "city": "City", "orders": st.column_config.NumberColumn("Orders", format="localized"),
-        "orders_per_night": st.column_config.NumberColumn("Per night", format="%.1f", help="Orders each night"),
-        "night_margin": st.column_config.NumberColumn("Night, \u20b9", format="%.2f", help="Margin per night order"),
-        "day_margin": st.column_config.NumberColumn("Day, \u20b9", format="%.2f", help="Margin per day order"),
-        "on_time": st.column_config.NumberColumn("On time", format="%.1f%%")}
-    left, right = st.columns([1.25, 1])
-    order = ["store_id", "night_margin", "orders_per_night", "day_margin", "city", "orders", "on_time"]
-    shown = [c for c in order if table[c].notna().any()]
-    picked = left.dataframe(table, hide_index=True, width="stretch", height=380, column_order=shown, column_config=columns,
-                            on_select="rerun", selection_mode="single-row", key="stores").selection.rows
-    if not has_nights:
-        return
-    row = table.iloc[picked[0] if picked and picked[0] < len(table) else 0]
-    with right.container(border=True):
-        if row.orders_per_night != row.orders_per_night:  # empty: this store has no nights
-            st.subheader(f"{row.store_id} is not open at night")
-            return
-        nights = metrics.nights(con, filters, row.store_id)
-        lost = int((nights.margin < 0).sum())
-        st.subheader(f"{row.store_id} lost money on {lost} of {len(nights)} nights")
-        st.plotly_chart(charts.store_nights(nights), width="stretch", config={"displayModeBar": False})
+def open_place(level):
+    """A name in the table was pressed: go one step deeper."""
+    st.session_state[f"drill_{level}"] = st.session_state[f"open_{level}"].label
+
+
+def choose_place(level):
+    """The same step from the box in the path, because the table's buttons can't be pressed by keyboard."""
+    st.session_state[f"drill_{level}"] = st.session_state[f"choose_{level}"]
+    st.session_state[f"choose_{level}"] = None
+
+
+def back_to(city):
+    st.session_state["drill_city"], st.session_state["drill_store"] = city, None
+
+
+def drill_table(table, first, level=None):
+    """The same numbers at every step. A loss is red, and with a level each name is a button that opens it."""
+    money, percent = (lambda v: rupees(v, 2)), (lambda v: f"{v:.2f}%")
+    columns = {first: ("Night" if first == "date" else first, None), "orders": ("Orders", "{:,}".format), "gmv": ("Sales (GMV)", lakh if level else rupees),
+               "aov": ("Order value (AOV)", money), "margin": ("Margin per order", money), "repeat_rate": ("Repeat rate", percent),
+               "on_time": ("On time", percent), "night_margin": ("Night margin per order", money),
+               "orders_per_night": ("Orders a night, per store", "{:.1f}".format), "total": ("Total margin", rupees)}
+    shown = [c for c in columns if c in table and table[c].notna().any()]
+    losses = [c for c in ("margin", "night_margin", "total") if c in shown]
+    styled = table[shown].style.format({c: columns[c][1] for c in shown if columns[c][1]}, na_rep="\u2013").map(
+        lambda v: f"color: {charts.LOSS}" if v < 0 else "", subset=losses)
+    config = {c: st.column_config.Column(columns[c][0]) for c in shown}
+    if level:
+        config[first] = st.column_config.ButtonColumn(level.capitalize(), pinned=True, alignment="left", key=f"open_{level}",
+                                                      on_click=open_place, args=(level,))
+    else:
+        config[first] = st.column_config.DateColumn("Date", format="ddd D MMM", pinned=True)
+    st.dataframe(styled, hide_index=True, width="stretch", height=38 + 35 * min(len(table), 7), column_config=config, placeholder="\u2013")
+
+
+@st.fragment  # a press here redraws only this part
+def drill_down(filters):
+    """All cities, then one city's stores, then one store's nights. Each step keeps the filters above."""
+    con = database().cursor()
+    city, store = st.session_state.get("drill_city"), st.session_state.get("drill_store")
+    # A filter can leave out the place that is open. Then show the step above it.
+    cities = metrics.places(con, filters, "city")
+    city = city if city in set(cities.place) else None
+    stores = metrics.places(con, {**filters, "city": [city]}, "store_id") if city else None
+    store = store if city and store in set(stores.place) else None
+    here = {**filters, **({"city": [city]} if city else {}), **({"store_id": [store]} if store else {})}
+
+    with st.container(key="drill-path", horizontal=True, vertical_alignment="center"):
+        st.button("All cities", key="to_all", type="tertiary", disabled=not city, on_click=back_to, args=(None,))
+        if city:
+            st.button(city, key="to_city", type="tertiary", disabled=not store, on_click=back_to, args=(city,))
+        if store:
+            st.button(store, key="to_store", type="tertiary", disabled=True)
+        else:
+            level = "store" if city else "city"
+            st.selectbox(f"Open a {level}", sorted((stores if city else cities).place), index=None, key=f"choose_{level}", placeholder=f"Open a {level}",
+                         label_visibility="collapsed", width=150, on_change=choose_place, args=(level,))
+
+    at_night = True
+    dates = metrics.dates(con, here)
+    if not len(dates):
+        at_night, dates = False, metrics.dates(con, here, at_night=False)
+    lost, name = int((dates.total < 0).sum()), store or city or "All stores together"
+    st.subheader(f"{name} lost money on {lost} of {len(dates)} nights" if at_night
+                 else f"{name} made money on {len(dates) - lost} of {len(dates)} days")
+    st.plotly_chart(charts.by_date(dates, at_night), width="stretch", config={"displayModeBar": False}, key="drill-chart")
+    if store:
+        st.caption(("" if at_night else "There are no night orders here, so these are its days. ")
+                   + f"Repeat rate is left out, because one {'night' if at_night else 'day'} is too short to come back.")
+        drill_table(dates, "date")
+    else:
+        st.caption("Press a store to open it. Repeat rate here means coming back to the same store, so it is lower than the city's."
+                   if city else "Press a city to see its stores.")
+        drill_table(stores if city else cities, "place", "store" if city else "city")
+    if at_night:
         st.caption("A store costs \u20b92,300 a night, shared equally by that night's orders. If your filters leave "
                    "some orders out, their share of the cost is left out too.")
 
@@ -297,8 +347,8 @@ def explore_page():
     share = 100 * weekly[weekly.is_night].orders.sum() / m["orders"]
     panel(f"Nights are {share:.0f}% of these orders" if 0 < share < 100
           else "Only night orders are selected" if share else "Only day orders are selected", charts.orders_by_week(weekly))
-    with st.container(key="section-stores"):
-        store_section(con, filters)
+    with st.container(key="section-drill"):
+        drill_down(filters)
 
 
 # ---------- Experiment ----------
