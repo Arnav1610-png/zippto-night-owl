@@ -3,6 +3,7 @@ from math import ceil
 
 import streamlit as st
 
+import motion
 from cards import COVERS
 from charts import LOSS, NIGHT, rupees
 
@@ -120,7 +121,7 @@ STYLE = """
 .number .big {font-size: 1.7rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; margin: 2px 0 6px; color: var(--ink);} .number .unit {font-size: .8rem; font-weight: 400; letter-spacing: 0; color: var(--quiet);}
 .next-weeks {display: flex; flex-direction: column; justify-content: space-between; gap: 10px;}
 .footnotes {padding: 4px 8px 0; font-size: .84rem; line-height: 1.6; color: var(--quiet);}
-.st-key-readouts, .st-key-count-numbers {position: absolute;}  /* take no room */
+.st-key-readouts, .st-key-motion {position: absolute;}  /* take no room */
 
 /* ---------- Tablets and small windows: bigger tiles, two to a row ---------- */
 @media (max-width: 1179px) {
@@ -271,12 +272,13 @@ READ_JS = """
 // Point at, tap or drag along a chart, or use the arrow keys, to read it one step at a time.
 export default function () {
   let chart = null, reading = null;                          // the chart being read, and which step
+  const stepsOf = box => [...box.querySelectorAll(".step:not(.folded)")];   // a folded step is one the filters left out
   const hide = () => { chart?.classList.remove("reading"); chart?.querySelector(".on")?.classList.remove("on"); chart = reading = null; };
 
   const show = (box, index) => {
     if (box !== chart) hide();
     if (index === reading) return;
-    const steps = [...box.querySelectorAll(".step")], step = steps[index], tip = step.querySelector(".tip"), readout = box.querySelector(".readout");
+    const steps = stepsOf(box), step = steps[index], tip = step.querySelector(".tip"), readout = box.querySelector(".readout");
     const first = reading === null;
     chart = box; reading = index;
     steps.forEach(s => s.classList.toggle("on", s === step));
@@ -287,6 +289,7 @@ export default function () {
     readout.style.transform = `translateX(${Math.max(0, Math.min(centre, box.clientWidth - readout.offsetWidth))}px)`;
     if (first) { readout.offsetWidth; readout.style.transition = ""; }
     box.classList.add("reading");
+    box.setAttribute("aria-valuemax", steps.length - 1);
     box.setAttribute("aria-valuenow", index);
     box.setAttribute("aria-valuetext", [...tip.children].map(part => part.textContent).join(", "));
   };
@@ -294,7 +297,7 @@ export default function () {
   const point = event => {
     const box = event.target.closest?.(".read");
     if (!box) { if (event.pointerType === "mouse" || event.type === "pointerdown") hide(); return; }
-    const away = [...box.querySelectorAll(".step")].map(step => { const r = step.getBoundingClientRect(); return Math.abs(event.clientX - r.left - r.width / 2); });
+    const away = stepsOf(box).map(step => { const r = step.getBoundingClientRect(); return Math.abs(event.clientX - r.left - r.width / 2); });
     show(box, away.indexOf(Math.min(...away)));
   };
   const keys = event => {
@@ -303,7 +306,7 @@ export default function () {
     if (event.key === "Escape") hide();
     if (!move) return;
     event.preventDefault();
-    const count = box.querySelectorAll(".step").length, from = box === chart ? reading : move > 0 ? -1 : count;
+    const count = stepsOf(box).length, from = box === chart ? reading : move > 0 ? -1 : count;
     show(box, (from + move + count) % count);
   };
   const focus = event => { if (event.target.matches?.(".read:focus-visible") && event.target !== chart) show(event.target, 0); };
@@ -314,9 +317,9 @@ export default function () {
 
   const prepare = setInterval(() => {                        // the charts can arrive a moment after this code
     const boxes = [...document.querySelectorAll(".read")];
-    if (boxes.length < 3) return;
+    if (boxes.length < 7) return;                            // 3 on the first page and 4 on Explore
     clearInterval(prepare);
-    boxes.forEach(box => Object.entries({ tabindex: 0, role: "slider", "aria-valuemin": 0, "aria-valuemax": box.querySelectorAll(".step").length - 1, "aria-valuenow": 0 })
+    boxes.forEach(box => Object.entries({ tabindex: 0, role: "slider", "aria-valuemin": 0, "aria-valuemax": stepsOf(box).length - 1, "aria-valuenow": 0 })
       .forEach(([name, value]) => box.setAttribute(name, value)));
   }, 100);
   const events = { pointermove: point, pointerdown: point, pointerup: release, keydown: keys, focusin: focus, focusout: blur };
@@ -367,52 +370,10 @@ def turns(texts, chosen, kind):
         f'<div class="on">{text}</div>' if i == chosen else f'<div aria-hidden="true">{text}</div>' for i, text in enumerate(texts)) + "</div>"
 
 
-COUNT_JS = """
-// When a number in the plans changes, count from the old one to the new one in step with its bar.
-const LENGTH = 900, EASING = "cubic-bezier(.45, .05, .15, 1)";   // the same as --slide in the page's style
-const read = text => parseFloat(text.replace("\u2212", "-").replace(/[^0-9.-]/g, ""));
-const write = value => (value < -0.004 ? "\u2212" : "") + "\u20b9" + Math.abs(value).toFixed(2);
-
-export default function () {
-  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const seen = new WeakMap();                                  // each number: what is on screen, and its clock
-  const check = () => document.querySelectorAll(".plan .count").forEach(number => {
-    const known = seen.get(number), text = number.textContent;
-    if (!known) { seen.set(number, { text, value: read(text) }); return; }
-    if (text === known.text) return;                           // our own writing, or nothing new
-    const from = known.value, to = read(text);
-    known.clock?.cancel();
-    if (calm) { Object.assign(known, { text, value: to }); return; }
-    const clock = known.clock = new Animation(new KeyframeEffect(null, null, { duration: LENGTH, easing: EASING, fill: "both" }));
-    const step = () => {
-      if (known.clock !== clock) return;                       // a newer click took over
-      const part = clock.effect.getComputedTiming().progress ?? 1;
-      known.value = from + (to - from) * part;
-      known.text = write(known.value);
-      number.firstChild.nodeValue = known.text;
-      if (part < 1) requestAnimationFrame(step);
-    };
-    clock.play();
-    step();                                                    // before the browser draws, so the new number never flashes
-  });
-  const watcher = new MutationObserver(check);
-  const waiting = setInterval(() => {
-    const plans = document.querySelector(".plans");
-    if (!plans) return;
-    clearInterval(waiting);
-    check();
-    watcher.observe(plans.closest('[data-testid="stTabPanel"]'), { childList: true, characterData: true, subtree: true });
-  }, 100);
-  return () => { clearInterval(waiting); watcher.disconnect(); };
-}
-"""
-_count = st.components.v2.component("zippto_count", js=COUNT_JS, isolate_styles=False)
-
-
 def bring_to_life():
-    """The two scripts behind the tiles: reading a chart step by step, and numbers that count. Call it once, after the tiles."""
+    """The scripts behind the tiles: reading a chart step by step, and the motion every page shares. Call it once, after the tiles."""
     _readouts(key="readouts")
-    _count(key="count-numbers")
+    motion.start()
 
 
 # ---------- The cities ----------

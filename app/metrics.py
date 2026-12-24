@@ -24,6 +24,11 @@ def where(filters):
     return " AND ".join(parts), values
 
 
+def calendar(con):
+    """The first day in the data, the day nights launched, and the number of days."""
+    return con.execute("SELECT min(order_date), min(order_date) FILTER (WHERE since_launch), max(order_date) - min(order_date) + 1 FROM orders").fetchone()
+
+
 def headline(con, filters):
     """The six metrics. Ratios are totals divided by totals, never averages of averages."""
     condition, values = where(filters)

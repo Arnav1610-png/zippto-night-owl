@@ -1,10 +1,12 @@
 """Zippto at night: the public dashboard. Run with: streamlit run app/streamlit_app.py"""
 import json
+from datetime import timedelta
 
 import duckdb
 import streamlit as st
 
 import ask
+import bars
 import bento
 import cards
 import charts
@@ -167,6 +169,7 @@ def answer_page(r, night, day):
 
 # ---------- Explore ----------
 
+NO_ORDERS = "No orders match these filters"
 FILTER_DEFAULTS = {"period": "Since launch", "city": [], "band": [], "week": [], "group": "Everyone"}
 
 
@@ -206,25 +209,22 @@ def metric_cards(con, filters, m):
         weekly = metrics.by_week(con, filters)
         split = {name: metrics.headline(con, {**filters, "is_night": [flag]}) for name, flag in (("Night", True), ("Day", False))}
 
-        def money(value):
-            return f"\u20b9{value / 1e7:,.2f} crore" if value >= 1e7 else lakh(value)
+        def written(show):
+            """A number that isn't there is a dash, so every card keeps its size."""
+            return lambda value: "\u2013" if value is None or value != value else show(value)
+
+        money = written(lambda v: f"\u20b9{v / 1e7:,.2f} crore" if v >= 1e7 else lakh(v))
+        count, percent, exact = written("{:,}".format), written(lambda v: f"{v:.2f}%"), written(lambda v: rupees(v, 2))
 
         def lines(key, show):
-            out = []
-            for name, part in split.items():
-                if part["orders"]:
-                    tone = ' class="bad"' if key == "margin" and part[key] < 0 else ""
-                    out.append(f"{name} <b{tone}>{show(part[key])}</b>")
-            return out
+            return [f'{name} <b class="count{" bad" if key == "margin" and (part[key] or 0) < 0 else ""}">{show(part[key])}</b>' for name, part in split.items()]
 
-        night = split["Night"]
-        word, tone = ("Night loss", "bad") if night["orders"] and night["margin"] < 0 else ("", "")
-        percent, exact = (lambda v: f"{v:.2f}%"), (lambda v: rupees(v, 2))
+        loss = "bad" if (split["Night"]["margin"] or 0) < 0 else "bad off"
         cards.show([
-            cards.card("Orders", f"{m['orders']:,}", lines("orders", lambda v: f"{v:,}"), trend=list(weekly.orders)),
+            cards.card("Orders", count(m["orders"]), lines("orders", count), trend=list(weekly.orders)),
             cards.card("Sales (GMV)", money(m["gmv"]), lines("gmv", money), trend=list(weekly.gmv)),
             cards.card("Average order value (AOV)", exact(m["aov"]), lines("aov", exact), trend=list(weekly.aov)),
-            cards.card("Margin per order", exact(m["margin"]), lines("margin", exact), word, tone, list(weekly.margin)),
+            cards.card("Margin per order", exact(m["margin"]), lines("margin", exact), "Night loss", loss, list(weekly.margin)),
             cards.card("Repeat rate", percent(m["repeat_rate"]), lines("repeat_rate", percent)),
             cards.card("On time", percent(m["on_time"]), lines("on_time", percent), trend=list(weekly.on_time)),
         ], "three")
@@ -296,58 +296,64 @@ def drill_down(filters):
 
     at_night = True
     dates = metrics.dates(con, here)
-    if not len(dates):
+    if not len(dates) and len(cities):
         at_night, dates = False, metrics.dates(con, here, at_night=False)
+    when = "night" if at_night else "day"
     lost, name = int((dates.total < 0).sum()), store or city or "All stores together"
-    st.subheader(f"{name} lost money on {lost} of {len(dates)} nights" if at_night
-                 else f"{name} made money on {len(dates) - lost} of {len(dates)} days")
-    st.plotly_chart(charts.by_date(dates, at_night), width="stretch", config={"displayModeBar": False}, key="drill-chart")
+    title = (NO_ORDERS if not len(dates) else f"{name} lost money on {lost} of {len(dates)} nights" if at_night
+             else f"{name} made money on {len(dates) - lost} of {len(dates)} days")
+    first, launch, days = metrics.calendar(con)
+    shown = {day for day in (first + timedelta(days=n) for n in range(days))
+             if (day >= launch or not at_night and not filters.get("since_launch"))
+             and (not filters["week_start"] or day - timedelta(days=day.weekday()) in filters["week_start"])}
+    hint = (f"{'' if at_night else 'There are no night orders here, so these are its days. '}Repeat rate is left out, because one {when} is too short to come back." if store
+            else "Press a store to open it. Repeat rate here means coming back to the same store, so it is lower than the city's." if city
+            else "Press a city to see its stores.")
+    chart = bars.dates(dates, first, days, shown, at_night, title)
+    st.markdown(bars.tile(title, f'<div class="tile-note">Margin for each {when}, after every cost.</div>{chart}', hint), unsafe_allow_html=True)
     if store:
-        st.caption(("" if at_night else "There are no night orders here, so these are its days. ")
-                   + f"Repeat rate is left out, because one {'night' if at_night else 'day'} is too short to come back.")
         drill_table(dates, "date")
-    else:
-        st.caption("Press a store to open it. Repeat rate here means coming back to the same store, so it is lower than the city's."
-                   if city else "Press a city to see its stores.")
+    elif len(cities):
         drill_table(stores if city else cities, "place", "store" if city else "city")
-    if at_night:
-        st.caption("A store costs \u20b92,300 a night, shared equally by that night's orders. If your filters leave "
-                   "some orders out, their share of the cost is left out too.")
+    st.caption("A store costs \u20b92,300 a night, shared equally by that night's orders. If your filters leave "
+               "some orders out, their share of the cost is left out too.")
 
 
+@st.fragment  # a filter redraws only this page. Every part stays in its place, so it can move instead of jump
 def explore_page():
-    con = database().cursor()
-    filters = choose_filters(con)
-    m = metrics.headline(con, filters)
-    if not m["orders"]:
-        st.info("No orders match these filters. Remove one, or press Clear.")
-        return
-    metric_cards(con, filters, m)
+    with st.container(key="explore"):
+        con = database().cursor()
+        filters = choose_filters(con)
+        m = metrics.headline(con, filters)
+        metric_cards(con, filters, m)
 
-    bands = metrics.by(con, filters, "hour_band")
-    parts = metrics.night_parts(con, filters)
-    split = {k: v for k, v in con.execute(
-        f"SELECT is_night, avg(margin) FROM orders WHERE {metrics.where(filters)[0]} GROUP BY is_night",
-        metrics.where(filters)[1]).fetchall()}
-    title = "; ".join(f"{name} orders {'lose' if split[k] < 0 else 'earn'} {rupees(abs(split[k]), 2)} each"
-                      for k, name in ((True, "night"), (False, "day")) if k in split)
-    band_chart = charts.margin_by_band(bands, show_empty=not filters["hour_band"])
-    if parts[0][1] is None:
-        panel(title[0].upper() + title[1:], band_chart, "Margin per order by hour of the day.")
-    else:
+        split = {k: v for k, v in con.execute(
+            f"SELECT is_night, avg(margin) FROM orders WHERE {metrics.where(filters)[0]} GROUP BY is_night",
+            metrics.where(filters)[1]).fetchall()}
+        earns = "; ".join(f"{name} orders {'lose' if split[k] < 0 else 'earn'} {rupees(abs(split[k]), 2)} each"
+                          for k, name in ((True, "night"), (False, "day")) if k in split)
+        parts = metrics.night_parts(con, filters)
         left, right = st.columns(2)
-        with left:
-            panel(title[0].upper() + title[1:], band_chart, "Margin per order by hour of the day.")
-        with right:
-            panel(f"The store takes {rupees(-parts[3][1])} of the {rupees(parts[0][1])} a night order brings in",
-                  charts.build_up(parts), "Net revenue is 22% of the sale after discount, plus the delivery fee.")
+        with left.container(border=True, height="stretch"):
+            title = earns[:1].upper() + earns[1:] or f"{NO_ORDERS}. Remove one, or press Clear."
+            st.markdown(bars.tile(title, bars.bands(metrics.by(con, filters, "hour_band"), filters["hour_band"], title),
+                                  "Margin per order by hour of the day."), unsafe_allow_html=True)
+        with right.container(border=True, height="stretch"):
+            title = ("No night orders match these filters" if parts[0][1] is None
+                     else f"The store takes {rupees(-parts[3][1])} of the {rupees(parts[0][1])} a night order brings in")
+            st.markdown(bars.tile(title, bars.bridge(parts, title), "Net revenue is 22% of the sale after discount, plus the delivery fee."), unsafe_allow_html=True)
 
-    weekly = metrics.by(con, filters, "week_start")
-    share = 100 * weekly[weekly.is_night].orders.sum() / m["orders"]
-    panel(f"Nights are {share:.0f}% of these orders" if 0 < share < 100
-          else "Only night orders are selected" if share else "Only day orders are selected", charts.orders_by_week(weekly))
-    with st.container(key="section-drill"):
-        drill_down(filters)
+        weekly = metrics.by(con, filters, "week_start")
+        share = 100 * weekly[weekly.is_night].orders.sum() / m["orders"] if m["orders"] else None
+        title = (NO_ORDERS if share is None else f"Nights are {share:.0f}% of these orders" if 0 < share < 100
+                 else "Only night orders are selected" if share else "Only day orders are selected")
+        first, launch, days = metrics.calendar(con)
+        every = [first + timedelta(days=n) for n in range(0, days, 7)]
+        shown = [week for week in every if (week >= launch or not filters.get("since_launch")) and (not filters["week_start"] or week in filters["week_start"])]
+        with st.container(border=True):
+            st.markdown(bars.tile(title, bars.weeks(weekly, every, shown, title), "Orders in each week, by the day it starts."), unsafe_allow_html=True)
+        with st.container(key="section-drill"):
+            drill_down(filters)
 
 
 # ---------- Experiment ----------
@@ -453,7 +459,7 @@ r = load_results(data_version())
 night = metrics.headline(database().cursor(), {"since_launch": [True], "is_night": [True]})
 day = metrics.headline(database().cursor(), {"since_launch": [True], "is_night": [False]})
 with dashboard:
-    st.markdown(cards.STYLE + bento.STYLE + '<div class="bar-style"></div>', unsafe_allow_html=True)
+    st.markdown(cards.STYLE + bento.STYLE + bars.STYLE + '<div class="bar-style"></div>', unsafe_allow_html=True)
     answer, explore, experiment, ask_data = navigation.pages()
     with answer:
         answer_page(r, night, day)

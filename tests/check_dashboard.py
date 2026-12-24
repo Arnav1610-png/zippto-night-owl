@@ -3,6 +3,7 @@
 Run analysis/run_all.py first.
 """
 import json
+import re
 import sys
 from datetime import date
 from pathlib import Path
@@ -174,8 +175,37 @@ for question in ask.EXAMPLES:
     check(f"Example question is answered when pressed: {question}", not page.exception and any(ask.match(question)[0].title == block.value for block in page.subheader))
 
 
+def chart(kind):
+    """One chart on Explore, as a list of its steps. Steps the filters leave out are skipped."""
+    block = next(block.value for block in page.markdown if f'class="glide {kind}' in block.value)
+    return [step for step in re.split(r'(?=<div class="step)', block)[1:] if not step.startswith('<div class="step folded')]
+
+
+def charts_match(where):
+    """The number in every chart on Explore against the main tables."""
+    joined = f"FROM orders o JOIN order_margin m USING (order_id) JOIN experiment e ON e.customer_id = o.customer_id WHERE {where}"
+    bands = full.execute(f"""SELECT CASE WHEN o.order_hour < 4 THEN 0 WHEN o.order_hour < 12 THEN 2 WHEN o.order_hour < 17 THEN 3 WHEN o.order_hour < 22 THEN 4 ELSE 5 END AS band,
+                             sum(m.margin) / count(*), count(*) {joined} GROUP BY 1 ORDER BY 1""").fetchall()
+    steps = [step for step in chart("bands") if "no orders" not in step]
+    good = len(steps) == len(bands) and all(f">{rupees(margin, 2)}</b> per order" in step and f"<b>{count:,}</b> orders" in step for step, (_, margin, count) in zip(steps, bands))
+    weeks = full.execute(f"""SELECT date_trunc('week', o.order_date) AS week, count(*) FILTER (WHERE o.order_hour < 4), count(*) FILTER (WHERE o.order_hour >= 4) {joined}
+                             GROUP BY 1 ORDER BY 1""").fetchall()
+    good = good and len(chart("weeks")) == len(weeks) and all(f"Night <b>{night:,}</b>" in step and f"Day <b>{day:,}</b>" in step for step, (_, night, day) in zip(chart("weeks"), weeks))
+    nights = full.execute(f"SELECT o.order_date, sum(m.margin), count(*) {joined} AND o.order_hour < 4 GROUP BY 1 ORDER BY 1").fetchall()
+    good = good and len(chart("dates")) == len(nights) and all(f">{rupees(total)}</b>" in step and f"<b>{count:,}</b> orders" in step for step, (_, total, count) in zip(chart("dates"), nights))
+    money = full.execute(f"SELECT avg(m.net_revenue), avg(m.rider_cost), avg(m.packaging), avg(m.store_cost), avg(m.margin) {joined} AND o.order_hour < 4").fetchone()
+    good = good and all(f">{rupees(value if i in (0, 4) else abs(value), 2)}</b> per order" in step for i, (step, value) in enumerate(zip(chart("bridge"), money, strict=True)))
+    # A bar is as long as its number: the longest night fills the chart from the zero line, and the others are in proportion.
+    sizes = [100 - sum(float(n) for n in re.search(r"top:([0-9.]+)%;bottom:([0-9.]+)%", step).groups()) for step in chart("dates")]
+    span = max(0, *(total for _, total, _ in nights)) - min(0, *(total for _, total, _ in nights))
+    return good and all(abs(size - 100 * abs(total) / span) < 0.02 for size, (_, total, _) in zip(sizes, nights))
+
+
+check("Explore's charts match the main tables", charts_match("TRUE"))
+
+
 def drilled(title, rows):
-    return not page.exception and any(title == block.value for block in page.subheader) and len(page.dataframe[0].value) == rows
+    return not page.exception and shows(f'aria-level="3">{title}</div>') and len(page.dataframe[0].value) == rows
 
 
 check("Drill-down starts with the four cities", drilled("All stores together lost money on 56 of 56 nights", 4))
@@ -190,6 +220,10 @@ check("A store that is closed at night shows its days", drilled("SHYD04 made mon
 page.multiselect(key="city").select("Mumbai").run()
 check("Drill-down steps back when a filter leaves the city out", not page.exception and list(page.dataframe[0].value["place"]) == ["Mumbai"])
 check("Page reacts to the city filter", not page.exception and shows("53,326"))
+check("Explore's charts follow the city filter", charts_match("o.city = 'Mumbai'"))
+page.multiselect(key="band").set_value(["04-06"]).run()
+check("Filters with no orders say so and keep the page in place", not page.exception and shows("No orders match these filters. Remove one, or press Clear.") and len(chart("bands")) == 1 and len(chart("weeks")) == 8)
+page.multiselect(key="band").set_value([]).run()
 page.text_input(key="question").set_value("How many orders came from Delhi?").run()
 check("Page declines a question it can't answer", not page.exception and any("can't answer" in box.value for box in page.info))
 page.button_group(key="refund_cost").set_value("All of it").run()

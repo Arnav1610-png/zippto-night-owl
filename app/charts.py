@@ -24,43 +24,6 @@ def _style(fig, height=300, legend=False):
     return fig
 
 
-def margin_by_band(rows, show_empty=True):
-    """rows: hour_band and margin, one row per band that has orders."""
-    colours = [LOSS if m < 0 else NIGHT if b == "00-04" else DAY
-               for b, m in zip(rows.hour_band, rows.margin)]
-    fig = go.Figure(go.Bar(
-        x=rows.hour_band, y=rows.margin, marker_color=colours, cliponaxis=False,
-        text=[rupees(m) for m in rows.margin], textposition="outside",
-        customdata=rows.orders, hovertemplate="%{x}<br>%{text} per order<br>%{customdata:,} orders<extra></extra>"))
-    _style(fig)
-    low, high = min(0, rows.margin.min()), max(0, rows.margin.max())
-    room = 0.15 * (high - low or 1)
-    fig.update_yaxes(range=[low - room if low < 0 else 0, high + room], ticksuffix="")
-    fig.update_xaxes(type="category", title="Hour of the day")
-    if show_empty:
-        order = ["00-04", "04-06", "06-12", "12-17", "17-22", "22-24"]
-        fig.update_xaxes(categoryorder="array", categoryarray=order, range=[-0.5, 5.5])
-        for band in set(order) - set(rows.hour_band):
-            fig.add_annotation(x=band, y=0, yshift=12, text="no orders", showarrow=False, font_color=QUIET)
-    return fig
-
-
-def orders_by_week(rows):
-    fig = go.Figure()
-    for is_night, name, colour in ((True, "Night", NIGHT), (False, "Day", DAY)):
-        part = rows[rows.is_night == is_night]
-        if len(part):
-            fig.add_bar(x=[d.strftime("%d<br>%b") for d in part.week_start], y=part.orders, name=name,
-                        marker=dict(color=colour, line=dict(color="white", width=2)),
-                        customdata=[d.strftime("%d %b") for d in part.week_start],
-                        hovertemplate=f"Week of %{{customdata}}<br>{name}: %{{y:,}} orders<extra></extra>")
-    fig.update_layout(barmode="stack")
-    _style(fig, legend=True)
-    fig.update_xaxes(type="category", title="Week starting", categoryorder="array",
-                     categoryarray=[d.strftime("%d<br>%b") for d in sorted(rows.week_start.unique())], tickangle=0)
-    return fig
-
-
 def build_up(parts):
     """parts: (label, amount) pairs: income first, then costs, then what is left."""
     fig = go.Figure()
@@ -95,20 +58,6 @@ def orders_against_break_even(cities):
     fig.add_vline(x=0, line=dict(color=INK, width=1.5, dash="dash"))
     fig.add_annotation(x=0, y=1, yref="paper", yanchor="bottom", text="Break-even", showarrow=False)
     fig.update_layout(margin_t=28)
-    return fig
-
-
-def by_date(rows, at_night=True):
-    """rows: date, orders and total margin, for one store, one city or all of them."""
-    when = "night" if at_night else "day"
-    fig = go.Figure(go.Bar(
-        x=rows.date, y=rows.total, marker_color=[LOSS if t < 0 else NIGHT if at_night else DAY for t in rows.total],
-        customdata=[[f"{n:,}", rupees(t)] for n, t in zip(rows.orders, rows.total)],
-        hovertemplate="%{x|%d %b}<br>%{customdata[0]} orders<br>%{customdata[1]}<extra></extra>"))
-    _style(fig, 240)
-    fig.update_layout(bargap=0.25, barcornerradius=2)
-    fig.update_yaxes(tickformat=",", nticks=6, title=f"Margin for the {when}, \u20b9", title_font_color=QUIET)
-    fig.update_xaxes(tickformat="%d %b", nticks=8)
     return fig
 
 
