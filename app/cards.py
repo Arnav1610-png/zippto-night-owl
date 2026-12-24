@@ -3,7 +3,8 @@ import streamlit as st
 
 from charts import LOSS, NIGHT, rupees
 
-DEEP = "#12233D"  # the night-blue band at the top
+DEEP = "#0C1730"  # midnight: the band at the top, and the opening
+DAYLIGHT = "#F0E2C2"  # the day hours on that band, kept pale so the night loss stands out
 
 STYLE = """
 <style>
@@ -12,19 +13,21 @@ STYLE = """
 [data-testid="stHeader"] button, [data-testid="stHeader"] a, [data-testid="stHeader"] span {color: #8FA6C4 !important;}
 [data-testid="stToolbarActionButtonIcon"] {filter: invert(0.65);}
 h3 {padding-top: 0 !important;}
-/* The band fills the window's width without making the page scroll sideways. */
-.hero {background: %(deep)s; box-shadow: 0 0 0 100vmax %(deep)s; clip-path: inset(0 -100vmax); color: #FFFFFF;
-       padding: 44px 0 22px; margin-bottom: 14px;}
-.hero .title {font-size: 2.1rem; font-weight: 650; line-height: 1.2; margin: 0 0 10px;}
-.hero p {max-width: 44rem; margin: 0 0 22px; color: #C9D4E3; line-height: 1.55;} .hero p b {color: #FFFFFF; font-weight: 600;}
+/* The band fills the window's width without making the page scroll sideways. It is its own layer, and reaches
+   a full screen above the page, so the opening can slide it down over everything. */
+.hero {position: relative; z-index: 0; color: #FFFFFF; padding: 44px 0 22px; margin-bottom: 14px;}
+.hero .band {position: absolute; z-index: -1; inset: -110vh 0 0; background: %(deep)s; box-shadow: 0 0 0 100vmax %(deep)s; clip-path: inset(0 -100vmax);}
+.hero .title {font-size: 2.1rem; font-weight: 600; letter-spacing: -.025em; line-height: 1.2; margin: 0 0 10px;}
+.hero p {max-width: 54rem; margin: 0 0 22px; color: #C5CDDC; line-height: 1.55;} .hero p b {color: #FFFFFF; font-weight: 600;}
 .hours {position: relative; display: grid; grid-template-columns: repeat(24, 1fr); gap: 4px; height: 176px;}
 .hours .hour {position: relative;} .hours .hour:hover .bar {filter: brightness(1.2);}
-.hours .bar {position: absolute; left: 0; right: 0; background: #8FA6C4;}
-.hours .up {bottom: 40px; border-radius: 3px 3px 0 0;} .hours .down {top: 136px; border-radius: 0 0 3px 3px; background: #FF8B7A;}
-.hours .zero {position: absolute; left: 0; right: 0; top: 135px; height: 1px; background: #5C7194;}
-.hours .note {position: absolute; left: 0; bottom: 50px; width: 23%%; font-size: .92rem; line-height: 1.35; color: #FFB3A7; font-weight: 600;}
-.hours .note.day {left: 25%%; bottom: auto; top: 6px; width: auto; color: #C9D4E3;}
-.ticks {display: grid; grid-template-columns: repeat(24, 1fr); gap: 4px; font-size: .78rem; color: #A9B8CC; margin-top: 2px;}
+.hours .bar {position: absolute; left: 0; right: 0; background: %(daylight)s;}
+.hours .up {bottom: 40px; border-radius: 3px 3px 0 0; transform-origin: bottom;}
+.hours .down {top: 136px; border-radius: 0 0 3px 3px; background: #FF7B68; transform-origin: top;}
+.hours .zero {position: absolute; left: 0; right: 0; top: 135px; height: 1px; background: #46557A;}
+.hours .note {position: absolute; left: 0; bottom: 50px; width: 23%%; font-size: .92rem; line-height: 1.35; color: #FFA698; font-weight: 600;}
+.hours .note.day {left: 25%%; bottom: auto; top: 6px; width: auto; color: %(daylight)s;}
+.ticks {display: grid; grid-template-columns: repeat(24, 1fr); gap: 4px; font-size: .78rem; color: #AEBBD0; margin-top: 2px;}
 .ticks span {white-space: nowrap;}
 .meter {position: relative; height: 8px; border-radius: 4px; background: #EDF0F3; margin: 8px 0 10px;}
 .meter .fill {position: absolute; inset: 0 auto 0 0; border-radius: 4px;}
@@ -45,13 +48,13 @@ h3 {padding-top: 0 !important;}
   .cards.three {grid-template-columns: repeat(2, 1fr);} .cards {gap: 8px;} .card {padding: 11px 12px;}
   .card .value {font-size: 1.25rem;} .card svg {display: none;} .card .line {font-size: .78rem;}
   .card .top {font-size: .8rem;}
-  .hero {padding-top: 34px;} .hero .title {font-size: 1.65rem;} .hours, .ticks {gap: 2px;}
+  .hero {padding-top: 44px;} .hero .title {font-size: 1.65rem;} .hours, .ticks {gap: 2px;}
   .hours .note {font-size: .78rem; width: 25%%;} .ticks .minor {visibility: hidden;}
   .st-key-filters [data-testid="stHorizontalBlock"] {flex-wrap: wrap;}
   .st-key-filters [data-testid="stColumn"] {min-width: calc(50%% - 8px) !important; flex: 1 1 calc(50%% - 8px) !important;}
 }
 </style>
-""" % {"loss": LOSS, "night": NIGHT, "deep": DEEP}
+""" % {"loss": LOSS, "night": NIGHT, "deep": DEEP, "daylight": DAYLIGHT}
 
 
 def spark(values):
@@ -72,7 +75,7 @@ def clock(hour):
 
 
 def hero(title, text, hours, night_note, day_note):
-    """The top of the page: the question, the answer, and one bar for each hour of the day.
+    """The top of the page: the answer, and one bar for each hour of the day. The question is in opening.py.
 
     hours: {hour: (margin per order, orders)}. Hours with no orders are left empty.
     """
@@ -89,9 +92,9 @@ def hero(title, text, hours, night_note, day_note):
     ticks = "".join(f'<span style="grid-column:{h + 1}"{" class=minor" if h in (4, 9, 15, 21) else ""}>{clock(h)}</span>'
                     for h in (0, 4, 6, 9, 12, 15, 18, 21))
     description = f"Margin per order for each hour of the day. {night_note}. {day_note}."
-    return (f'<div class="hero"><h1 class="title">{title}</h1><p>{text}</p>'
-            f'<div class="hours" role="img" aria-label="{description}">{"".join(bars)}<div class="zero"></div>'
-            f'<div class="note">{night_note}</div><div class="note day">{day_note}</div></div><div class="ticks">{ticks}</div></div>')
+    return (f'<div class="hero"><div class="band"></div><h1 class="title">{title}</h1><p>{text}</p>'
+            f'<div class="strip"><div class="hours" role="img" aria-label="{description}">{"".join(bars)}<div class="zero"></div>'
+            f'<div class="note">{night_note}</div><div class="note day">{day_note}</div></div><div class="ticks">{ticks}</div></div></div>')
 
 
 def meter(value, needed, colour, full=50):

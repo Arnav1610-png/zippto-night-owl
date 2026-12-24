@@ -8,12 +8,14 @@ import ask
 import cards
 import charts
 import metrics
+import opening
 from charts import rupees
 
 AI_LIMIT_PER_VISIT = 5
 AI_LIMIT_TOTAL = 200  # until the app restarts, across all visitors
 
 st.set_page_config(page_title="Zippto at night", layout="wide", initial_sidebar_state="collapsed")
+dashboard = opening.show()  # first, so the question is on screen while everything else loads
 
 
 def data_version():
@@ -369,18 +371,19 @@ r = load_results(data_version())
 as_is = r["decision"]["options"]["Official"]
 night = metrics.headline(database().cursor(), {"since_launch": [True], "is_night": [True]})
 day = metrics.headline(database().cursor(), {"since_launch": [True], "is_night": [False]})
-st.markdown(cards.STYLE + cards.hero(
-    "Is midnight delivery worth it?",
-    f"Only in the right cities, and only for a fee. In its first 8 weeks, midnight-to-4 AM delivery lost <b>{lakh(-as_is['A'][0])}</b>. "
-    f"Charging everyone and keeping just Bengaluru and Mumbai would have made about <b>{lakh(as_is['C'][0])}</b> instead, on the company's own cost sheet.",
-    metrics.by_hour(database().cursor()),
-    f"Night orders lose {rupees(-night['margin'], 2)} each", f"Day orders earn {rupees(day['margin'], 2)} each"), unsafe_allow_html=True)
-pages = st.tabs(["The answer", "Explore", "Experiment", "Ask the data"])
-with pages[0]:
-    answer_page(r)
-with pages[1]:
-    explore_page()
-with pages[2]:
-    experiment_page(r)
-with pages[3]:
-    ask_page()
+with dashboard:
+    st.markdown(cards.STYLE + cards.hero(
+        "Only in the right cities, and only for a fee.",
+        f"In its first 8 weeks, midnight-to-4 AM delivery lost <b>{lakh(-as_is['A'][0])}</b>. "
+        f"Charging everyone and keeping just Bengaluru and Mumbai would have made about <b>{lakh(as_is['C'][0])}</b> instead, on the company's own cost sheet.",
+        metrics.by_hour(database().cursor()),
+        f"Night orders lose {rupees(-night['margin'], 2)} each", f"Day orders earn {rupees(day['margin'], 2)} each"), unsafe_allow_html=True)
+    pages = st.tabs(["The answer", "Explore", "Experiment", "Ask the data"])
+    with pages[0]:
+        answer_page(r)
+    with pages[1]:
+        explore_page()
+    with pages[2]:
+        experiment_page(r)
+    with pages[3]:
+        ask_page()
