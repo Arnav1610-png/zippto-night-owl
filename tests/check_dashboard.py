@@ -2,6 +2,7 @@
 
 Run analysis/run_all.py first.
 """
+import json
 import sys
 from datetime import date
 from pathlib import Path
@@ -12,6 +13,7 @@ ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 import ask
 import metrics
+from charts import rupees
 
 full = duckdb.connect(str(ROOT / "data" / "zippto.duckdb"), read_only=True)
 app = metrics.connect()
@@ -117,6 +119,13 @@ def shows(text):
 
 
 check("Page loads", not page.exception and shows("173,726"))
+decision = json.loads((ROOT / "app" / "data" / "results.json").read_text(encoding="utf-8"))["decision"]
+for city, need in decision["break_even"].items():
+    money = decision["cities"]["Official"][city]
+    card = next(block.value for block in page.markdown if 'class="cities"' in block.value).split(f"<span>{city}</span>")[1].split('class="city"')[0]
+    wanted = [f"{need['expected']:.1f} <", f"needs {need['needed']:.1f}<"] + [rupees(money[k]) for k in ("as_is", "pays", "low", "high")]
+    check(f"City card matches the report: {city}", all(text in card for text in wanted))
+check("City title names the cities with enough orders", any("only Bengaluru gets enough" in h.value for h in page.subheader))
 page.multiselect(key="city").select("Mumbai").run()
 check("Page reacts to the city filter", not page.exception and shows("53,326"))
 page.text_input(key="question").set_value("How many orders came from Delhi?").run()

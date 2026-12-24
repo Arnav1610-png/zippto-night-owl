@@ -45,11 +45,12 @@ CSS = """
 .opening .cover {position: fixed; inset: 0; z-index: 1000000; cursor: pointer;}
 .opening .cover::before {content: ""; position: absolute; inset: 0; background: #0C1730;}
 .opening .stage {position: absolute; inset: 0 0 230px; display: grid; place-content: center;}
-/* At this size the question is as wide as the 24 hours below it. */
-.opening .big {font-size: min(4.78rem, 7.3vw); text-align: center; transform-origin: 0 0; will-change: transform;}
+/* At this size the question is as wide as the 24 hours below it: it is 13.07 em long. */
+.opening .big {font-size: min(5.35rem, calc((100vw - 175px) / 13.07)); text-align: center; transform-origin: 0 0; will-change: transform;}
 .opening .big b::before {content: attr(data-word);}
 .opening .big b {opacity: 0;}
 .opening .skip {position: absolute; z-index: 1; left: 5vw; top: 1.15rem; font-size: .875rem; color: #AEBBD0;}
+@media (max-width: 1080px) {.opening .big {font-size: calc((100vw - 95px) / 13.07);}}
 @media (max-width: 640px) {
   .opening .big {font-size: 15vw; white-space: normal; max-width: 92vw;}
   .opening .ask {font-size: .95rem;}

@@ -76,30 +76,31 @@ COST_VIEWS = {("Nothing", "22%"): "Official", ("22%", "22%"): "Refunds cost 22%"
 
 def answer_page(r):
     d, f = r["decision"], r["forecast"]
-    st.subheader("What each city should do, if everyone pays the \u20b925 night fee")
-    city_cards = []
-    for city, word, tone in VERDICTS:
-        need, money = d["break_even"][city], d["cities"]["Official"][city]
-        colour = charts.NIGHT if tone == "good" else charts.LOSS if tone == "bad" else charts.QUIET
-        city_cards.append(cards.card(
-            city, f"{need['expected']:.1f} <span class='unit'>orders a night</span>", [
-                cards.meter(need["expected"], need["needed"], colour),
-                f"Each store needs <b>{need['needed']:.1f}</b>",
-                f"Now <b>{rupees(money['as_is'])}</b>",
-                f"If all pay <b>{rupees(money['pays'])}</b>"], word, tone))
-    cards.show(city_cards, "four")
-    st.caption("Orders are per store. The black mark is the number that covers a store's costs. "
-               "Money is the city's night margin over 8 weeks. Estimates come from the control group, who always paid.")
-
     refund, discount, trial = d["refund_limit"], d["discount_limit"], d["break_even"]
+    enough = [city for city, *_ in VERDICTS if trial[city]["expected"] >= trial[city]["needed"]]
+    with st.container(key="section-cities"):
+        st.subheader(f"If everyone pays the \u20b925 fee, {'only ' if len(enough) == 1 else ''}{' and '.join(enough) or 'no city'} "
+                     f"get{'' if len(enough) > 1 else 's'} enough night orders")
+        money = d["cities"]["Official"]
+        lowest, highest = min(m["as_is"] for m in money.values()), max(m["high"] for m in money.values())
+        advice = {
+            "Bengaluru": f"Stays ahead until refunds cost {100 * refund['Bengaluru only']:.0f}% of their value.",
+            "Mumbai": f"About a {100 * trial['Mumbai']['trial_chance']:.0f}% chance of passing. Pause it below {trial['Mumbai']['needed']:.1f} orders."}
+        for city in ("Gurugram", "Hyderabad"):
+            advice[city] = f"Pausing helps only if {100 * trial[city]['saving_needed']:.0f}% or more of the night store cost stops."
+        cards.show_cities([cards.city(city, word, tone, trial[city]["expected"], trial[city]["needed"], money[city], lowest, highest, advice[city])
+                           for city, word, tone in VERDICTS])
+        st.caption("One square is one order at one store on one night, estimated from customers who always paid. "
+                   "Point at or tap a city to see its money.")
+
     left, right = st.columns([1.2, 1])
     with left.container(border=True, height="stretch"):
         heading = st.empty()
-        c = st.columns(2)
-        refund_cost = c[0].segmented_control("Refund value Zippto loses", ["Nothing", "22%", "All of it"], default="Nothing",
-                                             required=True, key="refund_cost")
-        discount_cost = c[1].segmented_control("Share of discounts Zippto pays", ["22%", "All of it"], default="22%",
-                                               required=True, key="discount_cost")
+        c = st.container(horizontal=True, gap="medium", key="cost-choices")  # moves to two lines when there is no room
+        refund_cost = c.segmented_control("Refund value Zippto loses", ["Nothing", "22%", "All of it"], default="Nothing",
+                                          required=True, key="refund_cost")
+        discount_cost = c.segmented_control("Share of discounts Zippto pays", ["22%", "All of it"], default="22%",
+                                            required=True, key="discount_cost")
         o = d["options"][COST_VIEWS[refund_cost, discount_cost]]
         if o["C"][1] > 0:
             heading.subheader("Charging everyone and pausing two cities turns the loss into a small gain")
@@ -171,37 +172,38 @@ def choose_filters(con):
 
 
 def metric_cards(con, filters, m):
-    weekly = metrics.by_week(con, filters)
-    split = {name: metrics.headline(con, {**filters, "is_night": [flag]}) for name, flag in (("Night", True), ("Day", False))}
+    with st.container(key="section-metrics"):
+        weekly = metrics.by_week(con, filters)
+        split = {name: metrics.headline(con, {**filters, "is_night": [flag]}) for name, flag in (("Night", True), ("Day", False))}
 
-    def money(value):
-        return f"\u20b9{value / 1e7:,.2f} crore" if value >= 1e7 else lakh(value)
+        def money(value):
+            return f"\u20b9{value / 1e7:,.2f} crore" if value >= 1e7 else lakh(value)
 
-    def lines(key, show):
-        out = []
-        for name, part in split.items():
-            if part["orders"]:
-                tone = ' class="bad"' if key == "margin" and part[key] < 0 else ""
-                out.append(f"{name} <b{tone}>{show(part[key])}</b>")
-        return out
+        def lines(key, show):
+            out = []
+            for name, part in split.items():
+                if part["orders"]:
+                    tone = ' class="bad"' if key == "margin" and part[key] < 0 else ""
+                    out.append(f"{name} <b{tone}>{show(part[key])}</b>")
+            return out
 
-    night = split["Night"]
-    word, tone = ("Night loss", "bad") if night["orders"] and night["margin"] < 0 else ("", "")
-    percent, exact = (lambda v: f"{v:.2f}%"), (lambda v: rupees(v, 2))
-    cards.show([
-        cards.card("Orders", f"{m['orders']:,}", lines("orders", lambda v: f"{v:,}"), trend=list(weekly.orders)),
-        cards.card("Sales (GMV)", money(m["gmv"]), lines("gmv", money), trend=list(weekly.gmv)),
-        cards.card("Average order value", exact(m["aov"]), lines("aov", exact), trend=list(weekly.aov)),
-        cards.card("Margin per order", exact(m["margin"]), lines("margin", exact), word, tone, list(weekly.margin)),
-        cards.card("Repeat rate", percent(m["repeat_rate"]), lines("repeat_rate", percent)),
-        cards.card("On time", percent(m["on_time"]), lines("on_time", percent), trend=list(weekly.on_time)),
-    ], "three")
-    with st.expander("How these are worked out"):
-        st.markdown(
-            "- **Margin per order:** 22% of the sale after discount, plus the delivery fee, minus rider, packaging and night store cost. Refunds are not included.\n"
-            "- **Repeat rate:** customers with 2 or more orders, out of customers with at least 1, within your filters.\n"
-            "- **On time:** each order against its own promise, which is 15 minutes at night and 10 by day.\n"
-            "- **Small lines:** the same number week by week.")
+        night = split["Night"]
+        word, tone = ("Night loss", "bad") if night["orders"] and night["margin"] < 0 else ("", "")
+        percent, exact = (lambda v: f"{v:.2f}%"), (lambda v: rupees(v, 2))
+        cards.show([
+            cards.card("Orders", f"{m['orders']:,}", lines("orders", lambda v: f"{v:,}"), trend=list(weekly.orders)),
+            cards.card("Sales (GMV)", money(m["gmv"]), lines("gmv", money), trend=list(weekly.gmv)),
+            cards.card("Average order value", exact(m["aov"]), lines("aov", exact), trend=list(weekly.aov)),
+            cards.card("Margin per order", exact(m["margin"]), lines("margin", exact), word, tone, list(weekly.margin)),
+            cards.card("Repeat rate", percent(m["repeat_rate"]), lines("repeat_rate", percent)),
+            cards.card("On time", percent(m["on_time"]), lines("on_time", percent), trend=list(weekly.on_time)),
+        ], "three")
+        with st.expander("How these are worked out"):
+            st.markdown(
+                "- **Margin per order:** 22% of the sale after discount, plus the delivery fee, minus rider, packaging and night store cost. Refunds are not included.\n"
+                "- **Repeat rate:** customers with 2 or more orders, out of customers with at least 1, within your filters.\n"
+                "- **On time:** each order against its own promise, which is 15 minutes at night and 10 by day.\n"
+                "- **Small lines:** the same number week by week.")
 
 
 def store_section(con, filters):
@@ -265,7 +267,8 @@ def explore_page():
     share = 100 * weekly[weekly.is_night].orders.sum() / m["orders"]
     panel(f"Nights are {share:.0f}% of these orders" if 0 < share < 100
           else "Only night orders are selected" if share else "Only day orders are selected", charts.orders_by_week(weekly))
-    store_section(con, filters)
+    with st.container(key="section-stores"):
+        store_section(con, filters)
 
 
 # ---------- Experiment ----------
@@ -385,5 +388,5 @@ with dashboard:
         explore_page()
     with pages[2]:
         experiment_page(r)
-    with pages[3]:
+    with pages[3], st.container(key="section-ask"):
         ask_page()
