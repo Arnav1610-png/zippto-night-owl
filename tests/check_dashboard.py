@@ -208,14 +208,29 @@ def drilled(title, rows):
     return not page.exception and shows(f'aria-level="3">{title}</div>') and len(page.dataframe[0].value) == rows
 
 
+def nights_lost(store):
+    lost, count = full.execute("SELECT count(*) FILTER (WHERE total < 0), count(*) FROM (SELECT sum(m.margin) AS total FROM orders o JOIN order_margin m USING (order_id) "
+                               "WHERE o.store_id = ? AND o.order_hour < 4 GROUP BY o.order_date)", [store]).fetchone()
+    return f"{store} lost money on {lost} of {count} nights"
+
+
 check("Drill-down starts with the four cities", drilled("All stores together lost money on 56 of 56 nights", 4))
-page.selectbox(key="choose_city").select("Hyderabad").run()
+page.selectbox(key="drill_city").select("Hyderabad").run()
 check("Drill-down opens a city's stores", drilled("Hyderabad lost money on 56 of 56 nights", 7))
-page.selectbox(key="choose_store").select("SHYD02").run()
+page.selectbox(key="drill_store").select("SHYD02").run()
 check("Drill-down opens a store's nights", drilled("SHYD02 lost money on 55 of 56 nights", 56))
-page.button(key="to_city").click().run()
+page.selectbox(key="drill_store").select("SHYD03").run()
+check("Drill-down switches from one store to another", page.selectbox(key="drill_store").value == "SHYD03" and drilled(nights_lost("SHYD03"), 56))
+page.selectbox(key="drill_city").select("Bengaluru").run()
+check("Drill-down switches from a store to another city", page.selectbox(key="drill_store").value == "All stores" and drilled("Bengaluru lost money on 36 of 56 nights", 7))
+page.selectbox(key="drill_city").select("All cities").run()
+page.selectbox(key="drill_store").select("SGUR00").run()
+check("A store can be chosen without its city", page.selectbox(key="drill_city").value == "Gurugram" and drilled("SGUR00 lost money on 56 of 56 nights", 56))
+page.selectbox(key="drill_city").select("Hyderabad").run()
+page.selectbox(key="drill_store").select("SHYD02").run()
+page.selectbox(key="drill_store").select("All stores").run()
 check("Drill-down goes back to the city", drilled("Hyderabad lost money on 56 of 56 nights", 7))
-page.selectbox(key="choose_store").select("SHYD04").run()
+page.selectbox(key="drill_store").select("SHYD04").run()
 check("A store that is closed at night shows its days", drilled("SHYD04 made money on 56 of 56 days", 56))
 page.multiselect(key="city").select("Mumbai").run()
 check("Drill-down steps back when a filter leaves the city out", not page.exception and list(page.dataframe[0].value["place"]) == ["Mumbai"])

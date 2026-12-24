@@ -32,11 +32,9 @@ STYLE = f"""
 [data-testid="stHeader"] button, [data-testid="stHeader"] a, [data-testid="stHeader"] span {color: #7F90AB !important;}
 [data-testid="stToolbarActionButtonIcon"] {filter: invert(0.55);}
 h3 {padding-top: 0 !important;}
-/* The path of the drill-down: the steps you can go back to are blue, and the one you are on is black. */
-.st-key-drill-path {gap: 0 !important;} .st-key-drill-path button {min-height: 0; padding: 0;} .st-key-drill-path button p {font-size: .92rem; color: var(--night); font-weight: 600;}
-.st-key-drill-path button:disabled p {color: var(--ink);} .st-key-drill-path button:not(:disabled):hover p {text-decoration: underline; text-underline-offset: 4px;}
-.st-key-drill-path > * + *::before {content: "\\203A"; margin: 0 12px; color: var(--quiet);} .st-key-drill-path > * {display: flex; align-items: center;}
-.st-key-drill-path {row-gap: 10px !important;} .st-key-drill-path > :has([data-testid="stSelectbox"]) {width: auto !important; min-width: 0 !important; flex: 0 0 auto !important;} .st-key-drill-path [data-testid="stSelectbox"] {width: 150px !important; min-width: 0 !important;}
+/* Where the drill-down is: a box for the city, an arrow, and a box for the store. */
+.st-key-drill-path {gap: 0 !important; flex-wrap: nowrap !important;} .st-key-drill-path > * {display: flex; align-items: center; flex: 0 1 auto !important; width: auto !important; min-width: 0 !important;}
+.st-key-drill-path > * + *::before {content: "\\203A"; margin: 0 12px; color: var(--quiet);} .st-key-drill-path [data-testid="stSelectbox"] {width: 180px !important; min-width: 0 !important;}
 .cards {display: grid; gap: 18px; margin-bottom: 1rem;}  /* Streamlit pulls whatever follows up by 1rem */
 .cards.three {grid-template-columns: repeat(3, 1fr);} .cards.four {grid-template-columns: repeat(4, 1fr);}
 .card {padding: 22px 24px; min-width: 0;}

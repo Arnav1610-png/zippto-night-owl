@@ -93,6 +93,11 @@ def places(con, filters, column):
         GROUP BY {column} ORDER BY night_margin NULLS LAST, place""", values).df()
 
 
+def store_cities(con):
+    """{store: its city}"""
+    return dict(con.execute("SELECT DISTINCT store_id, city FROM orders").fetchall())
+
+
 def dates(con, filters, at_night=True):
     """Night by night, or day by day. Repeat rate is left out: it needs more than one night."""
     condition, values = where(filters)

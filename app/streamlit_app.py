@@ -170,13 +170,14 @@ def answer_page(r, night, day):
 # ---------- Explore ----------
 
 NO_ORDERS = "No orders match these filters"
+ALL_CITIES, ALL_STORES = "All cities", "All stores"
 FILTER_DEFAULTS = {"period": "Since launch", "city": [], "band": [], "week": [], "group": "Everyone"}
 
 
 def clear_filters():
     for key, value in FILTER_DEFAULTS.items():
         st.session_state[key] = value
-    back_to(None)
+    go_to()
 
 
 def choose_filters(con):
@@ -236,19 +237,25 @@ def metric_cards(con, filters, m):
                 "- **Small lines:** the same number week by week.")
 
 
-def open_place(level):
+def go_to(city=ALL_CITIES, store=ALL_STORES):
+    st.session_state["drill_city"], st.session_state["drill_store"] = city, store
+
+
+def city_chosen():
+    """Another city was chosen in the box. Its stores are different, so start with all of them."""
+    go_to(st.session_state["drill_city"])
+
+
+def store_chosen():
+    """A store can be chosen straight away. Its city is then filled in."""
+    store = st.session_state["drill_store"]
+    if store != ALL_STORES:
+        go_to(metrics.store_cities(database().cursor())[store], store)
+
+
+def name_pressed(level):
     """A name in the table was pressed: go one step deeper."""
     st.session_state[f"drill_{level}"] = st.session_state[f"open_{level}"].label
-
-
-def choose_place(level):
-    """The same step from the box in the path, because the table's buttons can't be pressed by keyboard."""
-    st.session_state[f"drill_{level}"] = st.session_state[f"choose_{level}"]
-    st.session_state[f"choose_{level}"] = None
-
-
-def back_to(city):
-    st.session_state["drill_city"], st.session_state["drill_store"] = city, None
 
 
 def drill_table(table, first, level=None):
@@ -265,7 +272,7 @@ def drill_table(table, first, level=None):
     config = {c: st.column_config.Column(columns[c][0]) for c in shown}
     if level:
         config[first] = st.column_config.ButtonColumn(level.capitalize(), pinned=True, alignment="left", key=f"open_{level}",
-                                                      on_click=open_place, args=(level,))
+                                                      on_click=name_pressed, args=(level,))
     else:
         config[first] = st.column_config.DateColumn("Date", format="ddd D MMM", pinned=True)
     st.dataframe(styled, hide_index=True, width="stretch", height=38 + 35 * min(len(table), 7), column_config=config, placeholder="\u2013")
@@ -273,26 +280,22 @@ def drill_table(table, first, level=None):
 
 @st.fragment  # a press here redraws only this part
 def drill_down(filters):
-    """All cities, then one city's stores, then one store's nights. Each step keeps the filters above."""
+    """All cities, then one city's stores, then one store's nights. Two boxes always show where you are, and either can be
+    changed at any time. Each step keeps the filters above."""
     con = database().cursor()
+    cities, every_store = metrics.places(con, filters, "city"), metrics.places(con, filters, "store_id")
+    home = metrics.store_cities(con)
     city, store = st.session_state.get("drill_city"), st.session_state.get("drill_store")
-    # A filter can leave out the place that is open. Then show the step above it.
-    cities = metrics.places(con, filters, "city")
+    # A filter can leave out the place that is open. Then step back to one that is still there.
     city = city if city in set(cities.place) else None
-    stores = metrics.places(con, {**filters, "city": [city]}, "store_id") if city else None
+    stores = every_store[every_store.place.map(home) == city] if city else every_store
     store = store if city and store in set(stores.place) else None
     here = {**filters, **({"city": [city]} if city else {}), **({"store_id": [store]} if store else {})}
 
+    go_to(city or ALL_CITIES, store or ALL_STORES)
     with st.container(key="drill-path", horizontal=True, vertical_alignment="center"):
-        st.button("All cities", key="to_all", type="tertiary", disabled=not city, on_click=back_to, args=(None,))
-        if city:
-            st.button(city, key="to_city", type="tertiary", disabled=not store, on_click=back_to, args=(city,))
-        if store:
-            st.button(store, key="to_store", type="tertiary", disabled=True)
-        else:
-            level = "store" if city else "city"
-            st.selectbox(f"Open a {level}", sorted((stores if city else cities).place), index=None, key=f"choose_{level}", placeholder=f"Open a {level}",
-                         label_visibility="collapsed", width=150, on_change=choose_place, args=(level,))
+        st.selectbox("City to look at", [ALL_CITIES, *sorted(cities.place)], key="drill_city", label_visibility="collapsed", on_change=city_chosen)
+        st.selectbox("Store to look at", [ALL_STORES, *sorted(stores.place)], key="drill_store", label_visibility="collapsed", on_change=store_chosen)
 
     at_night = True
     dates = metrics.dates(con, here)
