@@ -118,9 +118,93 @@ for question, title, expected in ANSWERS:
 for question in ["How many orders came from Delhi?", "Will nights be profitable next year?",
                  "Why do customers order at night?", "What do competitors charge?"]:
     check(f"Chat declines: {question}", ask.match(question)[0] is None)
-for query in ask.QUERIES:
-    if not len(ask.run_select(app, query.sql)):
-        check(f"Query runs: {query.title}", False)
+
+# Natural questions, and a number from the main tables that must be in the row named here. "" means the first row.
+MAIN = "FROM orders o JOIN order_margin m USING (order_id) JOIN experiment e ON e.customer_id = o.customer_id WHERE o.since_launch"
+one = lambda sql: float(full.execute(sql).fetchone()[0])
+NIGHT, DAY = "o.order_hour < 4", "o.order_hour >= 4"
+report = json.loads((ROOT / "app" / "data" / "results.json").read_text(encoding="utf-8"))["experiment"]
+people = one(f"SELECT count(DISTINCT o.customer_id) {MAIN}")
+night_people = one(f"SELECT count(DISTINCT o.customer_id) {MAIN} AND {NIGHT}")
+NATURAL = [
+    ("How many customers order at night?", "Night", night_people),
+    ("What percentage of customers order at night?", "Night", 100 * night_people / people),
+    ("How many orders per customer at night?", "Night", one(f"SELECT count(*) / count(DISTINCT o.customer_id) {MAIN} AND {NIGHT}")),
+    ("How many customers do we have in total?", "Night or day", people),
+    ("How many people order only at night?", "Only at night", one(f"SELECT count(*) FROM (SELECT 1 {MAIN} GROUP BY o.customer_id HAVING max(o.order_hour) < 4)")),
+    ("Which city has the most customers?", "Bengaluru", one(f"SELECT count(DISTINCT o.customer_id) {MAIN} AND o.city = 'Bengaluru'")),
+    ("What percentage of night customers are in Mumbai?", "Mumbai", 100 * one(f"SELECT count(DISTINCT o.customer_id) {MAIN} AND {NIGHT} AND o.city = 'Mumbai'") / night_people),
+    ("How many orders per day?", "Day", one(f"SELECT count(*) / 56 {MAIN} AND {DAY}")),
+    ("How much do we lose every night?", "Night", one(f"SELECT sum(m.margin) / 56 {MAIN} AND {NIGHT}")),
+    ("What is our revenue at night?", "Night", one(f"SELECT sum(m.net_revenue) {MAIN} AND {NIGHT}")),
+    ("How much revenue does each city make?", "Mumbai", one(f"SELECT sum(o.gmv) {MAIN} AND o.city = 'Mumbai'")),
+    ("How much did we sell in total?", "Both together", one(f"SELECT sum(o.gmv) {MAIN}")),
+    ("What share of sales is at night?", "", 100 * one(f"SELECT sum(o.gmv) {MAIN} AND {NIGHT}") / one(f"SELECT sum(o.gmv) {MAIN}")),
+    ("How much do customers spend at night?", "Night", one(f"SELECT sum(o.gmv) / count(DISTINCT o.customer_id) {MAIN} AND {NIGHT}")),
+    ("Are night orders smaller than day orders?", "Day", one(f"SELECT avg(o.gmv) {MAIN} AND {DAY}")),
+    ("Which city is best?", "", one(f"SELECT max(margin) FROM (SELECT avg(m.margin) AS margin {MAIN} AND {NIGHT} GROUP BY o.city)")),
+    ("Which is the worst store?", "", one(f"SELECT min(margin) FROM (SELECT avg(m.margin) AS margin {MAIN} AND {NIGHT} GROUP BY o.store_id)")),
+    ("Which store makes the most money?", "", one(f"SELECT max(margin) FROM (SELECT avg(m.margin) AS margin {MAIN} AND {NIGHT} GROUP BY o.store_id)")),
+    ("What was the worst night?", "", one(f"SELECT min(margin) FROM (SELECT sum(m.margin) AS margin {MAIN} AND {NIGHT} GROUP BY o.order_date)")),
+    ("Which was our best day?", "", one(f"SELECT max(margin) FROM (SELECT sum(m.margin) AS margin {MAIN} GROUP BY o.order_date)")),
+    ("Which night was the busiest?", "", one(f"SELECT max(n) FROM (SELECT count(*) AS n {MAIN} AND {NIGHT} GROUP BY o.order_date)")),
+    ("What day had the most orders?", "", one(f"SELECT max(n) FROM (SELECT count(*) AS n {MAIN} GROUP BY o.order_date)")),
+    ("What time do people order the most?", "", one(f"SELECT max(n) FROM (SELECT count(*) AS n {MAIN} GROUP BY o.order_hour)")),
+    ("How many nights did SHYD02 lose money?", "SHYD02", 55),
+    ("Which stores are open at night?", "Mumbai", 4),
+    ("How much does a rider cost at night?", "Night", one(f"SELECT avg(m.rider_cost) {MAIN} AND {NIGHT}")),
+    ("Where does the money go?", "Night", one(f"SELECT avg(m.store_cost) {MAIN} AND {NIGHT}")),
+    ("How much does it cost to keep a store open at night?", "Mumbai", one("SELECT max(store_cost) FROM store_nights")),
+    ("What is the delivery time at night?", "Night", one(f"SELECT avg(o.delivered_minutes) {MAIN} AND {NIGHT}")),
+    ("What percentage of orders are late?", "Day", one(f"SELECT 100.0 * count(*) FILTER (WHERE o.delivered_minutes > o.promised_minutes) / count(*) {MAIN} AND {DAY}")),
+    ("What percentage of orders are refunded?", "Night", one(f"SELECT 100.0 * count(*) FILTER (WHERE m.refund_amount > 0) / count(*) {MAIN} AND {NIGHT}")),
+    ("Do customers come back?", "Night or day", one(f"SELECT 100.0 * count(*) FILTER (WHERE n > 1) / count(*) FROM (SELECT count(*) AS n {MAIN} GROUP BY o.customer_id)")),
+    ("How many customers came back in each city?", "Mumbai", one(f"SELECT count(*) FROM (SELECT 1 {MAIN} AND o.city = 'Mumbai' GROUP BY o.customer_id HAVING count(*) > 1)")),
+    ("Did night orders hurt day orders?", "Before launch", one("SELECT count(*) / count(DISTINCT order_date) FROM orders WHERE NOT since_launch")),
+    ("Did the offer work?", "free_delivery", report["frequency"]["free"]),
+    ("Did free delivery get more people to try nights?", "control", 100 * report["conversion"]["control"]),
+    ("Do night customers order more during the day?", "free_delivery", report["day_orders"]["free"]),
+    ("How much did free delivery cost?", "free_delivery", report["margin"]["free"]),
+    ("Did free delivery increase the order value?", "control", report["aov"]["control"]),
+    ("Did the test work in Mumbai?", "Mumbai", next(s["lift"] for s in report["segments"] if s["name"] == "Mumbai")),
+    ("Did free delivery last?", "2026-11-16", report["weekly"][7]["lift"]),
+    ("Did free delivery build a habit?", "2026-09-28", report["weekly"][0]["lift"]),
+]
+for question, name, expected in NATURAL:
+    query, reason = ask.match(question)
+    rows = [] if query is None else ask.run_select(app, query.sql).astype(object).values.tolist()
+    row = next((row for row in rows if any(str(cell).startswith(name) for cell in row)), [])
+    # Answers are rounded to 0 to 4 decimals, so the number must agree to the last digit that is shown.
+    good = any(isinstance(cell, (int, float)) and any(round(expected, d) == round(cell, d) == cell for d in (0, 1, 2, 3, 4)) for cell in row)
+    check(f"Chat understands: {question}", good, "" if good else f" ({query.title if query else reason}: {row}, expected {expected})")
+for question, says in [
+    ("Why do nights lose money?", '"Explore"'), ("Should we keep midnight delivery?", '"The answer"'), ("What do you recommend?", '"The answer"'), ("Is midnight delivery worth it?", '"The answer"'),
+    ("What will orders be next month?", "forecast"), ("What if everyone paid the fee?", '"The answer"'), ("What is the delivery fee?", "\u20b925 at night"), ("How is margin calculated?", '"Explore"'),
+    # Close to a question it knows, but not the same one. A wrong answer here would be worse than none.
+    ("How many orders are not in Mumbai?", '"not"'), ("How many customers without free delivery?", '"without"'), ("How many orders last week?", '"last"'), ("How many orders came from Delhi?", '"delhi"'),
+    ("What is the biggest order?", "combination"), ("Who is our best customer?", "combination"), ("Which customers spend the most?", "combination"), ("What do people buy at night?", "combination"),
+    ("How many riders do we have?", "combination"), ("How many customers are new?", '"new"'), ("How many orders in October?", '"october"')]:
+    query, reason = ask.match(question)
+    check(f"Chat points elsewhere or declines: {question}", query is None and says in reason, f" ({query.title if query else reason})")
+
+# Every measure split by city, store, week and day of the week, against the main tables.
+AMOUNTS = {"orders": "count(*)", "customers": "count(DISTINCT o.customer_id)", "sales": "sum(o.gmv)", "basket": "sum(o.gmv) / count(*)", "margin": "sum(m.margin) / count(*)",
+           "ontime": "100.0 * count(*) FILTER (WHERE o.delivered_minutes <= o.promised_minutes) / count(*)", "minutes": "sum(o.delivered_minutes) / count(*)", "refunds": "100.0 * sum(m.refund_amount) / sum(o.gmv)"}
+GROUPS = {"city": "o.city", "store": "o.store_id", "week": "date_trunc('week', o.order_date)::DATE", "weekday": "dayname(o.order_date)"}
+splits = [q for q in ask.QUERIES if q.title.endswith(", night and day") and len(q.needs) == 2 and q.needs & set(AMOUNTS) and q.needs & set(GROUPS)]
+wrong = []
+for query in splits:
+    measure, group = (query.needs & set(AMOUNTS)).pop(), (query.needs & set(GROUPS)).pop()
+    table = ask.run_select(app, query.sql)
+    for part, hours in (("night", NIGHT), ("day", DAY)):
+        direct = {str(k)[:10]: float(v) for k, v in full.execute(f"SELECT {GROUPS[group]}, {AMOUNTS[measure]} {MAIN} AND {hours} GROUP BY 1").fetchall()}
+        ours = {str(k)[:10]: float(v) for k, v in zip(table.iloc[:, 0], table[next(c for c in table.columns if c.startswith(part + "_"))]) if v == v and v is not None}
+        ours = {k: v for k, v in ours.items() if v or k in direct}  # a store that is closed at night has 0 night orders
+        if ours.keys() != direct.keys() or any(abs(ours[k] - direct[k]) > 0.0051 for k in ours):
+            wrong.append(f"{query.title}, {part}")
+check("Every split of every measure matches the main tables", len(splits) >= 25 and not wrong, f" ({len(splits)} queries){''.join(chr(10) + '      ' + w for w in wrong)}")
+chat = ask.locked_copy()
+check("Every chat query runs on the locked copy", all(len(ask.run_select(chat, query.sql)) for query in ask.QUERIES), f" ({len(ask.QUERIES)} queries)")
 
 # 3. The locked copy must refuse anything except one SELECT on its own tables.
 locked = ask.locked_copy()
@@ -196,7 +280,7 @@ def charts_match(where):
     money = full.execute(f"SELECT avg(m.net_revenue), avg(m.rider_cost), avg(m.packaging), avg(m.store_cost), avg(m.margin) {joined} AND o.order_hour < 4").fetchone()
     good = good and all(f">{rupees(value if i in (0, 4) else abs(value), 2)}</b> per order" in step for i, (step, value) in enumerate(zip(chart("bridge"), money, strict=True)))
     # A bar is as long as its number: the longest night fills the chart from the zero line, and the others are in proportion.
-    sizes = [100 - sum(float(n) for n in re.search(r"top:([0-9.]+)%;bottom:([0-9.]+)%", step).groups()) for step in chart("dates")]
+    sizes = [100 - sum(float(n) for n in re.search(r"top:(-?[0-9.]+)%;bottom:(-?[0-9.]+)%", step).groups()) for step in chart("dates")]
     span = max(0, *(total for _, total, _ in nights)) - min(0, *(total for _, total, _ in nights))
     return good and all(abs(size - 100 * abs(total) / span) < 0.02 for size, (_, total, _) in zip(sizes, nights))
 
@@ -227,7 +311,7 @@ def cards_match(where):
         if f"<span>{money(kept)}</span>" not in block:  # "Zippto keeps" is on two cards, so its total is looked up by itself
             wanted.setdefault("Zippto keeps, in total", []).append(money(kept))
     # The two bars on a card: as tall as their numbers, from zero, on one scale. The two shares are measured against 100%.
-    pairs = [[100 - float(top) - float(bottom) for top, bottom in re.findall(r"<i style=.top:([0-9.]+)%;bottom:([0-9.]+)%", card)] for card in block.split('class="pair"')[1:]]
+    pairs = [[100 - float(top) - float(bottom) for top, bottom in re.findall(r"<i style=.top:(-?[0-9.]+)%;bottom:(-?[0-9.]+)%", card)] for card in block.split('class="pair"')[1:]]
     amounts = [[float(re.sub(r"[^0-9.]", "", text)) * (1e7 if "crore" in text else 1e5 if "lakh" in text else 1) for text in wanted[name]]
                for name in ("Orders", "Sales", "Average order", "Left over", "Came back", "On time")]
     for name, sizes, (night, day), whole in zip(("Orders", "Sales", "AOV", "Margin", "Repeat rate", "On time"), pairs, amounts, (0, 0, 0, 1, 100, 100), strict=True):
