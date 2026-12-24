@@ -39,8 +39,8 @@ CSS = """
 .opening .ask, .opening .big {letter-spacing: -.035em; line-height: 1.12; white-space: nowrap; color: #FFFFFF;}
 .opening button {background: none; border: 0; padding: 0; font: inherit; color: #FFFFFF; cursor: pointer;}
 .opening button:focus-visible {outline: 2px solid #FFFFFF; outline-offset: 6px; border-radius: 2px;}
-/* Where the question rests. --toolbar keeps it clear of Streamlit's own buttons. */
-.opening .ask {position: absolute; z-index: 3; top: 1.15rem; right: var(--toolbar, 0px); font-size: 1.1rem;}
+/* The question rests in the bar at the top. --edge lines it up with the page and keeps it clear of Streamlit's own buttons. */
+.opening .ask {position: fixed; z-index: 6; top: 20px; right: var(--edge, 0px); font-size: 1.1rem;}
 .opening .ask:hover b {text-decoration: underline; text-underline-offset: 4px;}
 .opening .cover {position: fixed; inset: 0; z-index: 1000000; cursor: pointer;}
 .opening .cover::before {content: ""; position: absolute; inset: 0; background: #0C1730;}
@@ -53,7 +53,7 @@ CSS = """
 @media (max-width: 1080px) {.opening .big {font-size: calc((100vw - 95px) / 13.07);}}
 @media (max-width: 640px) {
   .opening .big {font-size: 15vw; white-space: normal; max-width: 92vw;}
-  .opening .ask {font-size: .95rem;}
+  .opening .ask {position: absolute; font-size: .95rem;}
 }
 """
 
@@ -75,14 +75,17 @@ export default function ({ parentElement }) {
 
 function keepClearOfToolbar(root, ask) {
   const measure = () => {
-    root.style.setProperty("--toolbar", "0px");
+    const phone = innerWidth <= 640, edge = phone ? 0 : innerWidth - root.getBoundingClientRect().right;
+    root.style.setProperty("--edge", edge + "px");
     const buttons = [...document.querySelectorAll('[data-testid="stHeader"] button, [data-testid="stHeader"] a')]
       .map(b => b.getBoundingClientRect()).filter(b => b.width);
     const overlap = ask.getBoundingClientRect().right + 16 - Math.min(...buttons.map(b => b.left));
-    if (buttons.length && overlap > 0) root.style.setProperty("--toolbar", overlap + "px");
+    if (buttons.length && overlap > 0) root.style.setProperty("--edge", edge + overlap + "px");
   };
-  measure();
-  setTimeout(measure, 1500);             // the live site adds its buttons a moment later
+  root.watcher?.disconnect();
+  root.watcher = new ResizeObserver(measure);   // the page gets its final width a moment after it appears
+  root.watcher.observe(root);
+  [1500, 5000].forEach(ms => setTimeout(measure, ms));   // the live site adds its buttons later still
   window.onresize = measure;
 }
 
@@ -121,7 +124,8 @@ async function perform(cover, ask, reopen, move, wait) {
   };
 
   // 1. Night falls, and the question pops up word by word.
-  const page = document.querySelector('[data-testid="stMain"]');
+  const page = document.querySelector('[data-testid="stMain"]'), first = document.querySelector('[data-testid="stTab"]');
+  if (first && first.ariaSelected !== "true") first.click();  // it belongs to the first page
   if (page) page.scrollTop = 0;
   cover.hidden = false;
   ask.style.visibility = "hidden";
@@ -133,10 +137,11 @@ async function perform(cover, ask, reopen, move, wait) {
     reopen ? { duration: 1 } : { duration: 900, delay: 250 + 110 * i, easing: POP }));
 
   // 2. When the data is ready, the 24 hours of the day rise one by one along the bottom.
-  const parts = () => [".hero .band", ".hero .strip", '[data-testid="stTabs"]'].map(name => document.querySelector(name));
-  if (!await until(() => parts().every(Boolean), 12000)) return;
-  const sheet = parts(), hero = document.querySelector(".hero");
-  const words = [...hero.querySelectorAll(".title, p, .note")];
+  const hero = await until(() => document.querySelector(".hero"), 12000);
+  if (!hero) return;
+  const below = [...hero.closest('[data-testid="stTabPanel"] > div').children].slice(1);  // everything under the blue area
+  const sheet = [hero.querySelector(".band"), hero.querySelector(".strip"), ...below];
+  const words = [document.querySelector('[role="tablist"]'), ...hero.querySelectorAll(".title, p, .note")];
   const away = { transform: `translateY(${Math.max(0, innerHeight - hero.getBoundingClientRect().bottom)}px)` };
   sheet.forEach(part => move(part, [away, away], { duration: 1 }));
   words.forEach(part => move(part, [{ opacity: 0 }, { opacity: 0 }], { duration: 1 }));
@@ -162,10 +167,11 @@ async function perform(cover, ask, reopen, move, wait) {
 async function until(found, limit) {
   const end = Date.now() + limit;
   while (Date.now() < end) {
-    if (found()) return true;
+    const thing = found();
+    if (thing) return thing;
     await new Promise(next => setTimeout(next, 50));
   }
-  return false;
+  return null;
 }
 """
 

@@ -8,6 +8,7 @@ import ask
 import cards
 import charts
 import metrics
+import navigation
 import opening
 from charts import rupees
 
@@ -406,19 +407,24 @@ as_is = r["decision"]["options"]["Official"]
 night = metrics.headline(database().cursor(), {"since_launch": [True], "is_night": [True]})
 day = metrics.headline(database().cursor(), {"since_launch": [True], "is_night": [False]})
 with dashboard:
-    st.markdown(cards.STYLE + cards.hero(
-        "Only in the right cities, and only for a fee.",
-        f"In its first 8 weeks, midnight-to-4 AM delivery lost <b>{lakh(-as_is['A'][0])}</b>. "
-        f"Charging everyone and keeping just Bengaluru and Mumbai would have made about <b>{lakh(as_is['C'][0])}</b> instead, on the company's own cost sheet.",
-        metrics.by_hour(database().cursor()),
-        f"Night orders lose {rupees(-night['margin'], 2)} each", f"Day orders earn {rupees(day['margin'], 2)} each"), unsafe_allow_html=True)
-    cards.show_hour_readout()
-    pages = st.tabs(["The answer", "Explore", "Experiment", "Ask the data"])
-    with pages[0]:
+    answer, explore, experiment, ask_data = navigation.pages()
+    with answer:
+        st.markdown(cards.STYLE + cards.hero(
+            "Only in the right cities, and only for a fee.",
+            f"In its first 8 weeks, midnight-to-4 AM delivery lost <b>{lakh(-as_is['A'][0])}</b>. "
+            f"Charging everyone and keeping just Bengaluru and Mumbai would have made about <b>{lakh(as_is['C'][0])}</b> instead, on the company's own cost sheet.",
+            metrics.by_hour(database().cursor()),
+            f"Night orders lose {rupees(-night['margin'], 2)} each", f"Day orders earn {rupees(day['margin'], 2)} each"), unsafe_allow_html=True)
+        cards.show_hour_readout()
         answer_page(r)
-    with pages[1]:
+        navigation.onward("The answer")
+    with explore:
         explore_page()
-    with pages[2]:
+        navigation.onward("Explore")
+    with experiment:
         experiment_page(r)
-    with pages[3], st.container(key="section-ask"):
-        ask_page()
+        navigation.onward("Experiment")
+    with ask_data:
+        with st.container(key="section-ask"):
+            ask_page()
+        navigation.onward("Ask the data")

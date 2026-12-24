@@ -13,8 +13,6 @@ STYLE = """
 <style>
 .block-container {max-width: 1280px; padding: 0 5rem 5rem;}
 /* Room to breathe: wide gaps between sections, small ones inside a section. A container with no key is a bordered box. */
-[data-testid="stTabs"] [role="tablist"] {gap: 28px;}
-[data-testid="stTabPanel"] {padding-top: 32px;}
 [data-testid="stTabPanel"] > [data-testid="stVerticalBlock"] {gap: 40px;}
 [data-testid="stTabPanel"] [data-testid="stHorizontalBlock"] {gap: 24px;}
 [data-testid="stTabPanel"] [data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"]:not([class*="st-key"]) {padding: 24px 26px;}
@@ -27,7 +25,7 @@ STYLE = """
 h3 {padding-top: 0 !important;}
 /* The band fills the window's width without making the page scroll sideways. It is its own layer, and reaches
    a full screen above the page, so the opening can slide it down over everything. */
-.hero {position: relative; z-index: 0; color: #FFFFFF; padding: 44px 0 22px; margin-bottom: 14px;}
+.hero {position: relative; z-index: 0; color: #FFFFFF; padding: 14px 0 22px; margin-bottom: 1rem;}
 .hero .band {position: absolute; z-index: -1; inset: -110vh 0 0; background: %(deep)s; box-shadow: 0 0 0 100vmax %(deep)s; clip-path: inset(0 -100vmax);}
 .hero .title {font-size: 2.1rem; font-weight: 600; letter-spacing: -.025em; line-height: 1.2; margin: 0 0 10px;}
 .hero p {max-width: 54rem; margin: 0 0 22px; color: #C5CDDC; line-height: 1.55;} .hero p b {color: #FFFFFF; font-weight: 600;}
@@ -165,10 +163,9 @@ h3 {padding-top: 0 !important;}
   .cards.three {grid-template-columns: repeat(2, 1fr);} .cards {gap: 12px;} .card {padding: 14px 14px;}
   .card .value {font-size: 1.25rem;} .card .line {font-size: .78rem;}
   .card .top {font-size: .8rem;}
-  .hero {padding-top: 44px;} .hero .title {font-size: 1.65rem;} .hours, .ticks {gap: 2px;}
+  .hero {padding-top: 12px;} .hero .title {font-size: 1.65rem;} .hours, .ticks {gap: 2px;}
   .hours .readout {font-size: .84rem; padding: 6px 11px;} .hours .readout > b, .hours .readout > span {margin-right: 11px;}
   .hours .note {font-size: .78rem; width: 25%%;} .ticks .minor {visibility: hidden;}
-  [data-testid="stTabs"] [role="tablist"] {gap: 12px;}  /* so all four tabs fit at 360 px */
   .st-key-filters [data-testid="stColumn"] {min-width: calc(50%% - 8px) !important; flex: 1 1 calc(50%% - 8px) !important;}
 }
 </style>
