@@ -14,6 +14,7 @@ ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 import ask
 import metrics
+import versions
 from charts import rupees
 
 full = duckdb.connect(str(ROOT / "data" / "zippto.duckdb"), read_only=True)
@@ -377,5 +378,69 @@ check("Discount choice shows the change from the cost sheet", shows('<div class=
 page.button(key="clear").click().run()
 check("Clear button removes the filters", not page.exception and shows("173,726") and not page.multiselect(key="city").value)
 check("Clear button closes the drill-down", drilled("All stores together lost money on 56 of 56 nights", 4))
+
+# 5. The Experiment page. Unchanged, it is the published experiment. Changed, it is the same people counted again.
+def close(a, b, by=1e-6):
+    return abs(float(a) - float(b)) <= by
+
+
+ours = versions.count(app)
+published = [("nights", "frequency"), ("money", "margin"), ("tried", "conversion"), ("days", "day_orders")]
+check("Unchanged, the experiment is the published one", all(
+    close(ours[a]["free"], report[b]["free"]) and close(ours[a]["paid"], report[b]["control"]) and close(ours[a]["diff"], report[b]["diff"])
+    and close(ours[a]["diff_low"], report[b]["low"], 1e-3) and close(ours[a]["diff_high"], report[b]["high"], 1e-3) for a, b in published)
+    and all(close(ours[a][x], report[b][y]) for a, b in (("nights", "lift"), ("tried", "buyers_lift")) for x, y in (("lift", "lift"), ("low", "low"), ("high", "high")))
+    and all(close(a[k], b[k]) for a, b in zip(ours["weekly"], report["weekly"], strict=True) for k in ("lift", "low", "high")))
+segments = {s["name"]: s for s in report["segments"]}
+check("Each city and each kind of customer matches the report", all(
+    close(v["nights"][k], s[k]) and close(v["money"]["diff"], s["margin"]) and v["people"] == s["people"]
+    for v, s in [(versions.count(app, city=c), segments[c]) for c in versions.CITIES[1:]]
+    + [(versions.count(app, customers=c), s) for c, s in zip(list(versions.CUSTOMERS)[1:], [segments[n] for n in ("0 orders before launch", "1-2 orders before", "3-5 orders before", "6 or more before")])]
+    for k in ("lift", "low", "high")))
+
+GROUPS_BEFORE = {"all customers": "TRUE", "0 orders before launch": "u.pre_orders = 0", "1-2 orders before launch": "u.pre_orders IN (1, 2)",
+                 "3-5 orders before launch": "u.pre_orders IN (3, 4, 5)", "6+ orders before launch": "u.pre_orders > 5"}
+wrong = []
+MIXES = [("weeks 1 to 4", "all cities", "all customers", "half"), ("weeks 5 to 8", "all cities", "all customers", "half"), ("week 1 only", "Bengaluru", "all customers", "half"),
+         ("week 8 only", "all cities", "6+ orders before launch", "half"), ("weeks 1 to 2", "Gurugram", "0 orders before launch", "half"), ("weeks 3 to 8", "Hyderabad", "all customers", "half"),
+         ("weeks 1 to 7", "Mumbai", "3-5 orders before launch", "half"), ("weeks 2 to 8", "all cities", "1-2 orders before launch", "half"), ("weeks 7 to 8", "Hyderabad", "0 orders before launch", "half"),
+         ("all 8 weeks", "Mumbai", "6+ orders before launch", "half"), ("all 8 weeks", "all cities", "all customers", "10%"), ("weeks 1 to 4", "Mumbai", "all customers", "80%")]
+for mix in MIXES:
+    weeks, city, customers, share = mix
+    (start, end), version = versions.WEEKS[weeks], versions.count(app, *mix)
+    rows = full.execute(f"""
+        WITH people AS (SELECT customer_id, experiment_group FROM experiment_users u WHERE {GROUPS_BEFORE[customers]} AND {"TRUE" if city == "all cities" else f"u.city = '{city}'"}),
+        nights AS (SELECT customer_id, sum(night_orders) AS nights FROM experiment_weeks WHERE week BETWEEN {start} AND {end} GROUP BY customer_id),
+        other AS (SELECT customer_id, sum(margin + store_cost) FILTER (WHERE is_night) AS money, count(*) FILTER (WHERE NOT is_night) AS days FROM order_margin
+                  WHERE order_date BETWEEN DATE '2026-09-28' + {7 * (start - 1)} AND DATE '2026-09-28' + {7 * end - 1} GROUP BY customer_id)
+        SELECT experiment_group, count(*), avg(nights)::DOUBLE, var_samp(nights)::DOUBLE, avg(coalesce(money, 0))::DOUBLE, var_samp(coalesce(money, 0)::DOUBLE), avg((nights > 0)::INT)::DOUBLE, avg(coalesce(days, 0))::DOUBLE
+        FROM people JOIN nights USING (customer_id) LEFT JOIN other USING (customer_id) GROUP BY 1""").fetchall()
+    side = {group: values for group, *values in rows}
+    free, paid = side["free_delivery"], side["control"]
+    size = free[0] + paid[0]
+    part = {"half": free[0] / size, "10%": 0.1, "80%": 0.8}[share]
+    error = 1.96 * (free[4] / (size * part) + paid[4] / (size * (1 - part))) ** 0.5
+    if not (version["people"] == size and close(version["nights"]["lift"], 100 * (free[1] / paid[1] - 1)) and close(version["tried"]["free"], free[5]) and close(version["tried"]["paid"], paid[5])
+            and close(version["days"]["free"], free[6]) and close(version["days"]["paid"], paid[6]) and close(version["money"]["diff"], free[3] - paid[3], 1e-4)
+            and close(version["money"]["diff_low"], free[3] - paid[3] - error, 1e-3) and close(version["given_up"], (paid[3] - free[3]) * size * part, 1)):
+        wrong.append(" | ".join(mix))
+check(f"Changed, {len(MIXES)} versions match the main tables", not wrong, "".join(f"\n      {w}" for w in wrong))
+every = [(w, c, k, s) for w in list(versions.WEEKS)[::3] for c in versions.CITIES[::2] for k in list(versions.CUSTOMERS)[::2] for s in ("half", "20%")]
+texts = [versions.page(versions.count(app, *choice), ours, choice) for choice in every]
+check("Every kind of version can be drawn, with a short title", not any("nan" in t or "None" in t for t in texts) and all(len(re.search(r'aria-level="3">([^<]+)<', t).group(1)) <= 110 for t in texts), f" ({len(every)} versions)")
+
+
+def experiment_shows(*wanted):
+    block = next((block.value for block in page.markdown if '<div class="exp' in block.value and "exp-tile" in block.value), "")
+    return not page.exception and all(text in block for text in wanted)
+
+
+check("The Experiment page opens with our experiment", experiment_shows("+14.9%</span>", "but only at first.", "What free delivery changed", "+10.1 to +19.8%", "\u20b92.63 lakh", ">Unclear<"))
+page.selectbox(key="exp_weeks").select("weeks 1 to 4").run()
+check("A change is compared with our experiment", experiment_shows("If we had stopped after week 4, free delivery would have looked better than it was.", "+22.4%</span>", "original +14.9%", "Is the answer the same?", ">Different<", "\u20b91.10 lakh", "\u20b92.63 lakh"))
+page.selectbox(key="exp_share").select("10%").run()
+check("A changed share is marked as worked out, not observed", shows("The share is worked out from the same people, not observed."))
+page.button(key="exp_reset").click().run()
+check("Back to the original brings our experiment back", experiment_shows("but only at first.", "What free delivery changed") and page.selectbox(key="exp_weeks").value == "all 8 weeks" and page.selectbox(key="exp_share").value == "half")
 print(f"\nFinished: {ran - failed} of {ran} passed")
 sys.exit(1 if failed else 0)

@@ -36,7 +36,7 @@ h3 {padding-top: 0 !important;}
 .st-key-drill-path {gap: 0 !important; flex-wrap: nowrap !important;} .st-key-drill-path > * {display: flex; align-items: center; flex: 0 1 auto !important; width: auto !important; min-width: 0 !important;}
 .st-key-drill-path > * + *::before {content: "\\203A"; margin: 0 12px; color: var(--quiet);} .st-key-drill-path [data-testid="stSelectbox"] {width: 180px !important; min-width: 0 !important;}
 .cards {display: grid; gap: 18px; margin-bottom: 1rem;}  /* Streamlit pulls whatever follows up by 1rem */
-.cards.three {grid-template-columns: repeat(3, 1fr);} .cards.four {grid-template-columns: repeat(4, 1fr);}
+.cards.three {grid-template-columns: repeat(3, 1fr);}
 .card {padding: 22px 24px; min-width: 0;}
 .card .top {display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: .875rem; color: var(--quiet);}
 .card .word {font-weight: 600; white-space: nowrap;}
@@ -60,11 +60,9 @@ h3 {padding-top: 0 !important;}
 .card.deep .row {display: contents;} .card.deep .row span {white-space: nowrap;} .card.deep .row span:not(:first-child) {text-align: right; color: var(--ink); font-variant-numeric: tabular-nums;} .card.deep .row:first-child span {font-size: .78rem; line-height: 18px; color: var(--quiet) !important;}
 .card.deep .own span {font-weight: 600; color: var(--ink);} .card.deep .own span.bad {color: var(--loss) !important;}
 .cards-hint {margin: -4px 8px 1rem; font-size: .84rem; color: var(--quiet);}
-.cards.four .word {width: 100%;}  /* on its own line in every card, so the numbers line up */
 @media (max-width: 1080px) {.block-container {padding-left: 1.75rem; padding-right: 1.75rem;}}
 @media (max-width: 1179px) {.cards.three {grid-template-columns: repeat(2, 1fr);}}  /* so the breakdown has room */
 @media (max-width: 900px) {  /* tablets: boxes sit under each other instead of being squeezed side by side */
-  .cards.four {grid-template-columns: repeat(2, 1fr);}
   [data-testid="stTabPanel"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"], .st-key-explore > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"], .st-key-filters [data-testid="stHorizontalBlock"] {flex-wrap: wrap;}
   [data-testid="stTabPanel"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"], .st-key-explore > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {min-width: 100% !important;}
   .st-key-filters [data-testid="stColumn"] {min-width: calc(33.3% - 11px) !important; flex: 1 1 calc(33.3% - 11px) !important;}

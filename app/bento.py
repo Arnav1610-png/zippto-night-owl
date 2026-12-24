@@ -312,12 +312,12 @@ export default function () {
   const focus = event => { if (event.target.matches?.(".read:focus-visible") && event.target !== chart) show(event.target, 0); };
   const blur = event => { if (event.target === chart) hide(); };   // not when another chart is already being read
   // After a mouse click, let go of a city, a plan or a card. Otherwise it stays open, and the next key pressed puts a ring around it.
-  const release = event => { if (event.pointerType === "mouse" && document.activeElement.matches(".city, .plan, .card")) document.activeElement.blur(); };
+  const release = event => { if (event.pointerType === "mouse" && document.activeElement.matches(".city, .plan, .card, .exp-row")) document.activeElement.blur(); };
   const leave = event => { if (event.pointerType === "mouse") hide(); };
 
   const prepare = setInterval(() => {                        // the charts can arrive a moment after this code
     const boxes = [...document.querySelectorAll(".read")];
-    if (boxes.length < 7) return;                            // 3 on the first page and 4 on Explore
+    if (boxes.length < 8) return;                            // 3 on the first page, 4 on Explore and 1 on Experiment
     clearInterval(prepare);
     boxes.forEach(box => Object.entries({ tabindex: 0, role: "slider", "aria-valuemin": 0, "aria-valuemax": stepsOf(box).length - 1, "aria-valuenow": 0 })
       .forEach(([name, value]) => box.setAttribute(name, value)));

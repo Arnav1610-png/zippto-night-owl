@@ -13,6 +13,7 @@ import charts
 import metrics
 import navigation
 import opening
+import versions
 from charts import rupees
 
 AI_LIMIT_PER_VISIT = 5
@@ -53,15 +54,6 @@ def chat_database():
 @st.cache_resource
 def ai_usage():
     return {"count": 0}
-
-
-def panel(title, fig, note=None):
-    """A chart in a card. The title says what the chart shows."""
-    with st.container(border=True, height="stretch"):
-        st.subheader(title)
-        st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
-        if note:
-            st.caption(note)
 
 
 def lakh(value):
@@ -169,6 +161,7 @@ def answer_page(r, night, day):
 
 # ---------- Explore ----------
 
+EXPERIMENT_KEYS = ("exp_weeks", "exp_city", "exp_customers", "exp_share")
 NO_ORDERS = "No orders match these filters"
 ALL_CITIES, ALL_STORES = "All cities", "All stores"
 FILTER_DEFAULTS = {"period": "Since launch", "city": [], "band": [], "week": [], "group": "Everyone"}
@@ -384,47 +377,44 @@ def explore_page():
 
 # ---------- Experiment ----------
 
-def experiment_page(r):
-    x = r["experiment"]
-    st.write("When nights launched, a random half of customers paid no night delivery fee. The other half paid \u20b925. "
-             "Because chance chose the groups, any clear difference very likely comes from the offer.")
+@st.cache_data(max_entries=300)
+def count_version(data, weeks, city, customers, share):
+    """data is only there so an update of the files never shows old counts."""
+    return versions.count(database().cursor(), weeks, city, customers, share)
 
-    def result(label, key, scale, digits, unit=""):
-        v = x[key]
-        clear = v["low"] > 0 or v["high"] < 0
-        word, tone = ("No clear change", "") if not clear else ("Up", "good") if v["diff"] > 0 else ("Down", "bad")
-        show = lambda n: f"{unit}{scale * n:,.{digits}f}"
-        gap = scale * v["diff"]
-        return cards.card(label, f"{'+' if gap > 0 else chr(0x2212)}{unit}{abs(gap):,.{digits}f}",
-                          [f"Free <b>{show(v['free'])}</b>", f"Control <b>{show(v['control'])}</b>"], word, tone)
 
-    cards.show([
-        result("Tried nights, %", "conversion", 100, 2),
-        result("Night orders each", "frequency", 1, 3),
-        result("Night margin each", "margin", 1, 2, "\u20b9"),
-        result("Day orders each", "day_orders", 1, 3)], "four")
-    left, right = st.columns([1.5, 1])
-    with left:
-        panel("The lift in night orders was gone by week 8", charts.lift_by_week(x["weekly"]),
-              "Extra night orders per person compared with the control group. Bars show the 95% range.")
-    with right.container(border=True, height="stretch"):
-        st.subheader("No sign of a habit")
-        st.markdown(
-            f"- **Same buyers, more orders.** Orders per night buyer rose from {x['per_buyer']['control']:.2f} to {x['per_buyer']['free']:.2f}. "
-            "The share of people who tried nights did not clearly change.\n"
-            f"- **It earned less.** Each person offered it brought in {rupees(-x['margin']['diff'], 2)} less, before store cost.\n"
-            f"- **Early buyers didn't stay longer.** Of people who ordered in the first 2 weeks, {100 * x['still_in_week_8']['free']:.0f}% of the "
-            f"free group ordered in week 8, against {100 * x['still_in_week_8']['control']:.0f}% of the control group. That gap could be chance.\n"
-            "- **Days did not clearly rise.** A wider habit should show up there too.\n"
-            "- **Not proven either way.** Nobody has lost the offer yet. Charging everyone will be the real test.")
-    with st.expander("See all the numbers"):
-        names = {"conversion": ("Ordered at night at least once, %", 100, 2), "frequency": ("Night orders per person", 1, 4),
-                 "aov": ("Night order value, \u20b9", 1, 2), "margin": ("Night margin per person before store cost, \u20b9", 1, 2),
-                 "day_orders": ("Day orders per person", 1, 3)}
-        st.table([{"Result": n, "Free delivery": f"{s * x[k]['free']:,.{d}f}", "Control": f"{s * x[k]['control']:,.{d}f}",
-                   "95% range of the difference": f"{s * x[k]['low']:,.{d}f} to {s * x[k]['high']:,.{d}f}"}
-                  for k, (n, s, d) in names.items()])
-        st.caption("If the range includes zero, the data can't tell the two groups apart.")
+def original_experiment():
+    for key, value in zip(EXPERIMENT_KEYS, versions.WHOLE):
+        st.session_state[key] = value
+
+
+@st.fragment  # a new choice redraws only this page, and every part of it slides to its new place
+def experiment_page():
+    """Our experiment, and next to it the version a visitor describes in one sentence."""
+    if EXPERIMENT_KEYS[0] not in st.session_state:
+        original_experiment()
+    choice = [st.session_state[key] for key in EXPERIMENT_KEYS]
+    changed = [name for name, now, whole in zip(("weeks", "city", "customers", "share"), choice, versions.WHOLE) if now != whole]
+
+    def words(text, kind=""):
+        st.markdown(f'<div class="word {kind}">{text}</div>', unsafe_allow_html=True, width="content")
+
+    with st.container(key="experiment"):
+        with st.container(key="sentence", horizontal=True, vertical_alignment="center"):
+            words("What if we tested", " ".join(f"set-{name}" for name in changed))
+            st.selectbox("Weeks", list(versions.WEEKS), key="exp_weeks", label_visibility="collapsed")
+            words("in")
+            st.selectbox("City", versions.CITIES, key="exp_city", label_visibility="collapsed")
+            words("on")
+            st.selectbox("Customers", list(versions.CUSTOMERS), key="exp_customers", label_visibility="collapsed")
+            words("with")
+            st.selectbox("Share of customers who get free delivery", list(versions.SHARES), key="exp_share", label_visibility="collapsed")
+            words("getting it free?")
+            st.button("Back to the original", key="exp_reset", type="tertiary", disabled=not changed, on_click=original_experiment)
+        original = count_version(data_version(), *versions.WHOLE)
+        version = count_version(data_version(), *choice)
+        st.markdown(versions.page(version, original, choice), unsafe_allow_html=True)
+        st.markdown(bento.turns(*versions.notes(choice), "exp-foot"), unsafe_allow_html=True)
 
 
 # ---------- Ask the data ----------
@@ -485,7 +475,7 @@ r = load_results(data_version())
 night = metrics.headline(database().cursor(), {"since_launch": [True], "is_night": [True]})
 day = metrics.headline(database().cursor(), {"since_launch": [True], "is_night": [False]})
 with dashboard:
-    st.markdown(cards.STYLE + bento.STYLE + bars.STYLE + '<div class="bar-style"></div>', unsafe_allow_html=True)
+    st.markdown(cards.STYLE + bento.STYLE + bars.STYLE + versions.STYLE + '<div class="bar-style"></div>', unsafe_allow_html=True)
     answer, explore, experiment, ask_data = navigation.pages()
     with answer:
         answer_page(r, night, day)
@@ -493,7 +483,7 @@ with dashboard:
         explore_page()
         navigation.onward("Explore")
     with experiment:
-        experiment_page(r)
+        experiment_page()
         navigation.onward("Experiment")
     with ask_data:
         with st.container(key="section-ask"):
