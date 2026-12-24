@@ -119,7 +119,7 @@ def shows(text):
 
 
 check("Page loads", not page.exception and shows("173,726"))
-strip = next(block.value for block in page.markdown if 'class="hours"' in block.value)
+strip = next(block.value for block in page.markdown if 'class="hours read"' in block.value)
 check("Hour strip shows the exact margin and orders for every hour", all(
     f">{rupees(margin, 2)}</b> per order" in strip and f"<b>{orders:,}</b> orders" in strip for margin, orders in metrics.by_hour(app).values()))
 decision = json.loads((ROOT / "app" / "data" / "results.json").read_text(encoding="utf-8"))["decision"]
@@ -128,7 +128,12 @@ for city, need in decision["break_even"].items():
     card = next(block.value for block in page.markdown if 'class="cities"' in block.value).split(f"<span>{city}</span>")[1].split('class="city"')[0]
     wanted = [f"{need['expected']:.1f} <", f"needs {need['needed']:.1f}<"] + [rupees(money[k]) for k in ("as_is", "pays", "low", "high")]
     check(f"City card matches the report: {city}", all(text in card for text in wanted))
-check("City title names the cities with enough orders", any("only Bengaluru gets enough" in h.value for h in page.subheader))
+check("City title names the cities with enough orders", shows("only Bengaluru gets enough"))
+ours, today = decision["options"]["Official"]["C"], decision["options"]["Official"]["A"][0]
+check("Our plan's tile matches the report", all(shows(text) for text in (f'huge">{rupees(ours[0] / 1e5, 2)} lakh', f"{rupees(ours[1] / 1e5, 2)} to {rupees(ours[2] / 1e5, 2)} lakh", f"<b>{rupees(-today / 1e5, 2)} lakh</b>")))
+weeks = json.loads((ROOT / "app" / "data" / "results.json").read_text(encoding="utf-8"))["experiment"]["weekly"]
+check("Lift tile shows every week", all(shows(f"<b>Week {w['week']}</b><b>{abs(w['lift']) if abs(w['lift']) < 0.05 else w['lift']:.1f}%</b>") for w in weeks))
+check("Questions in the small chat tile are real chat questions", all(shows(f'target="_self">{q}</a>') for q in (ask.EXAMPLES[0], ask.EXAMPLES[2], ask.EXAMPLES[3])))
 page.multiselect(key="city").select("Mumbai").run()
 check("Page reacts to the city filter", not page.exception and shows("53,326"))
 page.text_input(key="question").set_value("How many orders came from Delhi?").run()

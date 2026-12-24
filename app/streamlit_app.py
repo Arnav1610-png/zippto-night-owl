@@ -5,6 +5,7 @@ import duckdb
 import streamlit as st
 
 import ask
+import bento
 import cards
 import charts
 import metrics
@@ -94,44 +95,51 @@ def show_means(means, chosen, view, options):
     for choice, meaning in means.items():
         taken = options["Official"]["C"][0] - options[view(choice)]["C"][0]
         texts.append(meaning + (f"<b>That takes {lakh(taken)} off our plan.</b>" if taken else ""))
-    st.markdown(cards.turns(texts, list(means).index(chosen), "means"), unsafe_allow_html=True)
+    st.markdown(bento.turns(texts, list(means).index(chosen), "means"), unsafe_allow_html=True)
 
 
-@st.fragment  # a click here redraws only this box, so the bars start moving at once
+@st.fragment  # a click here redraws only this tile, so the bars start moving at once
 def what_if(d):
     """What the result becomes if refunds and discounts cost Zippto more than its cost sheet says."""
     options = d["options"]
     sheet = options["Official"]
-    with st.container(border=True):
-        # Read the choices first, so everything is drawn once and in order. Filling gaps later made the box jump.
-        refund_cost, discount_cost = st.session_state.get("refund_cost", "Nothing"), st.session_state.get("discount_cost", "22%")
-        o = options[COST_VIEWS[refund_cost, discount_cost]]
-        finding = 0 if o["C"][1] > 0 else 1 if o["Bengaluru only"][1] > 0 else 2 if o["Bengaluru only"][2] > 0 else 3
-        st.markdown(cards.turns(FINDINGS, finding, "finding"), unsafe_allow_html=True)
-        st.caption("The cost sheet leaves out refunds and counts only part of each discount. Choose what Zippto really pays.")
-        with st.container(key="what-if"):
-            left, right = st.columns([1, 2.5], gap="large")
-        with left:
-            st.segmented_control("On a refund, Zippto loses", list(REFUND_MEANS), default="Nothing", required=True, key="refund_cost")
-            show_means(REFUND_MEANS, refund_cost, lambda choice: COST_VIEWS[choice, "22%"], options)
-            st.segmented_control("On a discount, Zippto pays", list(DISCOUNT_MEANS), default="22%", required=True, key="discount_cost")
-            show_means(DISCOUNT_MEANS, discount_cost, lambda choice: COST_VIEWS["Nothing", choice], options)
-
-        every = [value for view in options.values() for plan in view.values() for value in plan]
-        right.markdown(cards.plans([
-            (name, o[plan], sheet[plan][0], plan == "C") for name, plan in (
-                ("Keep as is", "A"), ("All 4 cities, all pay", "B"), ("Bengaluru + Mumbai, all pay", "C"), ("Bengaluru only, all pay", "Bengaluru only"))],
-            min(every), max(every)), unsafe_allow_html=True)
-        st.caption("Night margin over the same 8 weeks. Point at or tap a plan for its 95% range. The city cards above use the cost sheet's rule.")
+    # Read the choices first, so everything is drawn once and in order. Filling gaps later made the tile jump.
+    refund_cost, discount_cost = st.session_state.get("refund_cost", "Nothing"), st.session_state.get("discount_cost", "22%")
+    o = options[COST_VIEWS[refund_cost, discount_cost]]
+    finding = 0 if o["C"][1] > 0 else 1 if o["Bengaluru only"][1] > 0 else 2 if o["Bengaluru only"][2] > 0 else 3
+    st.markdown(f'<div class="tile-title" role="heading" aria-level="3">What if refunds and discounts cost Zippto more?</div>{bento.turns(FINDINGS, finding, "finding")}', unsafe_allow_html=True)
+    left, right = st.columns(2)
+    with left:
+        st.segmented_control("On a refund, Zippto loses", list(REFUND_MEANS), default="Nothing", required=True, key="refund_cost")
+        show_means(REFUND_MEANS, refund_cost, lambda choice: COST_VIEWS[choice, "22%"], options)
+    with right:
+        st.segmented_control("On a discount, Zippto pays", list(DISCOUNT_MEANS), default="22%", required=True, key="discount_cost")
+        show_means(DISCOUNT_MEANS, discount_cost, lambda choice: COST_VIEWS["Nothing", choice], options)
+    every = [value for view in options.values() for plan in view.values() for value in plan]
+    st.markdown(bento.plans([
+        (name, o[plan], sheet[plan][0], plan == "C") for name, plan in (
+            ("Keep as is", "A"), ("All 4 cities, all pay", "B"), ("Bengaluru + Mumbai, all pay", "C"), ("Bengaluru only, all pay", "Bengaluru only"))],
+        min(every), max(every)), unsafe_allow_html=True)
 
 
-def answer_page(r):
+def answer_page(r, night, day):
+    """The bento: each tile takes a part of the 12 columns set in bento.py."""
     d, f = r["decision"], r["forecast"]
-    refund, discount, trial = d["refund_limit"], d["discount_limit"], d["break_even"]
+    options, refund, discount, trial = d["options"]["Official"], d["refund_limit"], d["discount_limit"], d["break_even"]
     enough = [city for city, *_ in VERDICTS if trial[city]["expected"] >= trial[city]["needed"]]
-    with st.container(key="section-cities"):
-        st.subheader(f"If everyone pays the \u20b925 fee, {'only ' if len(enough) == 1 else ''}{' and '.join(enough) or 'no city'} "
-                     f"get{'' if len(enough) > 1 else 's'} enough night orders")
+    maybe = [city for city, *_ in VERDICTS if city not in enough and trial[city]["trial_chance"] >= 0.05]
+    count = ["no city", "one city", "two cities", "three cities", "all four cities"]
+    with st.container(key="bento"):
+        bento.hero("Only in the right cities, and only for a fee.",
+                   f"Midnight-to-4 AM delivery loses money today. It can pay for itself in {count[len(enough)]}"
+                   f"{', and maybe ' + count[len(enough + maybe)].split()[0] + ',' if maybe else ''} if everyone pays \u20b925.",
+                   metrics.by_hour(database().cursor()),
+                   f"Night orders lose {rupees(-night['margin'], 2)} each", f"Day orders earn {rupees(day['margin'], 2)} each")
+        bento.gain(options["C"], options["A"][0])
+        bento.lift(r["experiment"]["weekly"])
+        with st.container(key="tile-what"):
+            what_if(d)
+
         money = d["cities"]["Official"]
         lowest, highest = min(m["as_is"] for m in money.values()), max(m["high"] for m in money.values())
         advice = {
@@ -139,33 +147,23 @@ def answer_page(r):
             "Mumbai": f"About a {100 * trial['Mumbai']['trial_chance']:.0f}% chance of passing. Pause it below {trial['Mumbai']['needed']:.1f} orders."}
         for city in ("Gurugram", "Hyderabad"):
             advice[city] = f"Pausing helps only if {100 * trial[city]['saving_needed']:.0f}% or more of the night store cost stops."
-        cards.show_cities([cards.city(city, word, tone, trial[city]["expected"], trial[city]["needed"], money[city], lowest, highest, advice[city])
-                           for city, word, tone in VERDICTS])
-        st.caption("One square is one order at one store on one night, estimated from customers who always paid. "
-                   "Point at or tap a city to see its money.")
+        bento.cities(
+            f"If everyone pays the \u20b925 fee, {'only ' if len(enough) == 1 else ''}{' and '.join(enough) or 'no city'} get{'' if len(enough) > 1 else 's'} enough night orders",
+            [bento.city(city, word, tone, trial[city]["expected"], trial[city]["needed"], money[city], lowest, highest, advice[city]) for city, word, tone in VERDICTS])
 
-    with st.container(key="section-what-if"):
-        what_if(d)
-    cards.count_numbers()
-
-    with st.container(key="section-limits"):
-        st.subheader("What would change this answer")
-        st.markdown(cards.limits([
-            ("Refunds", f"{100 * refund['Bengaluru only']:.0f}%", "of their value",
-             f"If refunds cost Zippto more than this, even Bengaluru loses money. With Mumbai, the limit is {100 * refund['C']:.0f}%."),
-            ("Discounts", f"{100 * discount['Bengaluru only']:.0f}%", "of each one",
-             f"If Zippto pays more than this, even Bengaluru loses money. With Mumbai, the limit is {100 * discount['C']:.0f}%."),
-            ("Mumbai's trial", f"{trial['Mumbai']['needed']:.1f}", "orders a night",
-             f"If each store averages fewer from 4 to 31 January 2027, pause Mumbai. Bengaluru's limit is {trial['Bengaluru']['needed']:.1f}."),
-            ("Store costs", f"{100 * max(trial[c]['saving_needed'] for c in ('Gurugram', 'Hyderabad')):.0f}%", "of the store cost",
-             "At least this much of the night store cost must stop when a city pauses, or pausing doesn't pay.")]), unsafe_allow_html=True)
-        st.caption("We also assume day orders stay the same if nights stop. They didn't fall when nights began, but no city has tested it.")
-
-    weekly = [sum(f["weekly"][c][str(w)] for c in f["weekly"]) for w in range(1, 9)]
-    predicted = [sum(f["forecast"][c][str(w)] for c in f["forecast"]) for w in range(9, 13)]
-    panel(f"If nothing changes, expect about {round(predicted[0], -2):,.0f} night orders a week",
-          charts.forecast(weekly, predicted, f["total_miss"]),
-          "Forecast for 23 November to 20 December 2026. Eight weeks of data can't show holidays or festivals.")
+        bento.next_weeks([sum(f["weekly"][c][str(w)] for c in f["weekly"]) for w in range(1, 9)],
+                         [sum(f["forecast"][c][str(w)] for c in f["forecast"]) for w in range(9, 13)], f["total_miss"])
+        bento.numbers([
+            ("Refunds", f"{100 * refund['Bengaluru only']:.0f}%", "", f"Above this, even Bengaluru loses money. With Mumbai, {100 * refund['C']:.0f}%."),
+            ("Discounts", f"{100 * discount['Bengaluru only']:.0f}%", "", f"Above this, even Bengaluru loses money. With Mumbai, {100 * discount['C']:.0f}%."),
+            ("Mumbai's trial", f"{trial['Mumbai']['needed']:.1f}", "a night", "Fewer orders than this from 4 to 31 January 2027, and we pause it."),
+            ("Store costs", f"{100 * max(trial[c]['saving_needed'] for c in ('Gurugram', 'Hyderabad')):.0f}%", "", "Must really stop when a city pauses, or pausing doesn't pay.")])
+        bento.ask([ask.EXAMPLES[0], ask.EXAMPLES[2], ask.EXAMPLES[3]])
+        bento.footnotes(
+            "One square is one order at one store on one night, estimated from customers who always paid. Point at or tap a city to see its money, on the cost sheet's rule. "
+            "Every result covers the same 8 weeks. We assume day orders stay the same if nights stop: they didn't fall when nights began, but no city has tested it.")
+        navigation.onward("The answer")
+    bento.bring_to_life()
 
 
 # ---------- Explore ----------
@@ -403,21 +401,13 @@ def ask_page():
 
 
 r = load_results(data_version())
-as_is = r["decision"]["options"]["Official"]
 night = metrics.headline(database().cursor(), {"since_launch": [True], "is_night": [True]})
 day = metrics.headline(database().cursor(), {"since_launch": [True], "is_night": [False]})
 with dashboard:
+    st.markdown(cards.STYLE + bento.STYLE + '<div class="bar-style"></div>', unsafe_allow_html=True)
     answer, explore, experiment, ask_data = navigation.pages()
     with answer:
-        st.markdown(cards.STYLE + cards.hero(
-            "Only in the right cities, and only for a fee.",
-            f"In its first 8 weeks, midnight-to-4 AM delivery lost <b>{lakh(-as_is['A'][0])}</b>. "
-            f"Charging everyone and keeping just Bengaluru and Mumbai would have made about <b>{lakh(as_is['C'][0])}</b> instead, on the company's own cost sheet.",
-            metrics.by_hour(database().cursor()),
-            f"Night orders lose {rupees(-night['margin'], 2)} each", f"Day orders earn {rupees(day['margin'], 2)} each"), unsafe_allow_html=True)
-        cards.show_hour_readout()
-        answer_page(r)
-        navigation.onward("The answer")
+        answer_page(r, night, day)
     with explore:
         explore_page()
         navigation.onward("Explore")
