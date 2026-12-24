@@ -12,9 +12,8 @@ STYLE = """
 .st-key-bento {display: grid !important; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 18px !important; align-items: stretch !important;}
 .st-key-bento > * {grid-column: span 12; width: auto !important; height: auto !important; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr);}
 .st-key-bento > :has(> .st-key-tile-main) {grid-column: span 8; grid-row: span 2; position: relative; z-index: 1;}
-.st-key-bento > :has(> .st-key-tile-gain), .st-key-bento > :has(> .st-key-tile-lift), .st-key-bento > :has(> .st-key-tile-small) {grid-column: span 4;}
-.st-key-bento > :has(> .st-key-tile-what) {grid-column: span 7;} .st-key-bento > :has(> .st-key-tile-cities), .st-key-bento > :has(> .st-key-tile-next-weeks) {grid-column: span 5;}
-.st-key-bento > :has(> .st-key-tile-ask) {grid-column: span 3;}
+.st-key-bento > :has(> .st-key-tile-gain), .st-key-bento > :has(> .st-key-tile-lift) {grid-column: span 4;}
+.st-key-bento > :has(> .st-key-tile-what), .st-key-bento > :has(> .st-key-tile-small) {grid-column: span 7;} .st-key-bento > :has(> .st-key-tile-cities), .st-key-bento > :has(> .st-key-tile-next-weeks) {grid-column: span 5;}
 [class*="st-key-tile-"] {width: 100% !important; height: 100% !important; box-sizing: border-box; padding: 24px 26px; border-radius: 22px; background: #FFFFFF; box-shadow: var(--shadow); min-width: 0;}
 .st-key-tile-main, .st-key-tile-cities, .st-key-tile-small {padding: 0; background: none; box-shadow: none;}
 /* Tiles made of plain HTML fill their whole space. */
@@ -112,22 +111,18 @@ STYLE = """
 .city .track .base {left: 0; right: 0; top: 5.5px; height: 1px; background: #D5DAE0;} .city .track .zero {top: -1px; width: 1.5px; height: 14px; background: var(--ink);}
 .city .track .range {top: 4.5px; height: 3px; border-radius: 2px; background: #9DB5CE;} .city .track .range.bad {background: #E5A79F;} .city .track .now, .city .track .pays {top: 1px; transform: translateX(-50%);}
 
-/* ---------- The small tiles: four numbers that would change the answer, next month, and the data chat ---------- */
+/* ---------- The small tiles: four numbers that would change the answer, and next month ---------- */
 .numbers {display: grid; grid-template-columns: 1fr 1fr; gap: 18px;}
 .number {padding: 20px 22px; border-radius: 22px; background: #FFFFFF; box-shadow: var(--shadow); font-size: .84rem; line-height: 1.5; color: var(--quiet);}
 .number .big {font-size: 1.7rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; margin: 2px 0 6px; color: var(--ink);} .number .unit {font-size: .8rem; font-weight: 400; letter-spacing: 0; color: var(--quiet);}
 .next-weeks {display: flex; flex-direction: column; justify-content: space-between; gap: 10px;}
-.st-key-tile-ask {background: var(--midnight);} .ask-tile {display: flex; flex-direction: column; gap: 11px;} .ask-tile .tile-title {color: #FFFFFF;} .ask-tile .tile-note {color: #AEBBD0;}
-.ask-tile a, .ask-tile a:hover, .ask-tile a:visited {display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 12px; background: #1B2947; color: #E3E9F2 !important; font-size: .84rem; line-height: 1.4;
-    text-decoration: none !important; transition: background .3s;} .ask-tile a:hover {background: #2A3C66;} .ask-tile a:focus-visible {outline: 2px solid #FFFFFF; outline-offset: 2px;}
-.ask-tile a.own, .ask-tile a.own:hover, .ask-tile a.own:visited {margin-top: auto; background: #FFFFFF; color: var(--quiet) !important;} .ask-tile a.own span {color: var(--night); font-size: 1.1rem; line-height: 1; transition: transform .35s;} .ask-tile a.own:hover span {transform: translateX(4px);}
 .footnotes {padding: 4px 8px 0; font-size: .84rem; line-height: 1.6; color: var(--quiet);}
 .st-key-readouts, .st-key-count-numbers {position: absolute;}  /* take no room */
 
 /* ---------- Tablets and small windows: bigger tiles, two to a row ---------- */
 @media (max-width: 1179px) {
   .next-weeks .line text {font-size: 17px;}  /* the drawing shrinks with its tile, so its words start bigger */
-  .st-key-bento > :has(> .st-key-tile-main), .st-key-bento > :has(> .st-key-tile-what), .st-key-bento > :has(> .st-key-tile-cities), .st-key-bento > :has(> .st-key-tile-ask) {grid-column: span 12; grid-row: auto;}
+  .st-key-bento > :has(> .st-key-tile-main), .st-key-bento > :has(> .st-key-tile-what), .st-key-bento > :has(> .st-key-tile-cities) {grid-column: span 12; grid-row: auto;}
   .st-key-bento > :has(> .st-key-tile-gain), .st-key-bento > :has(> .st-key-tile-lift), .st-key-bento > :has(> .st-key-tile-next-weeks), .st-key-bento > :has(> .st-key-tile-small) {grid-column: span 6;}
 }
 /* ---------- Phones: one column. A city shows its squares on the right, and opens downwards ---------- */
@@ -469,13 +464,6 @@ def numbers(items):
     """The numbers that would change the decision: (what, number, unit, why)."""
     tile("small", '<div class="numbers">' + "".join(
         f'<div class="number">{what}<div class="big">{number} <span class="unit">{unit}</span></div>{why}</div>' for what, number, unit, why in items) + "</div>")
-
-
-def ask(questions):
-    """The data chat in small. Each question opens the chat page and asks itself there (see navigation.py)."""
-    tile("ask", '<div class="ask-tile"><div class="tile-title">Ask the data</div><div class="tile-note">Every answer shows the query behind it.</div>'
-         + "".join(f'<a class="go" href="#ask" target="_self">{question}</a>' for question in questions)
-         + '<a class="go own" href="#ask" target="_self">Type your own question <span>\u2192</span></a></div>')
 
 
 def footnotes(text):

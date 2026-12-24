@@ -61,21 +61,15 @@ export default function () {
     page().scrollTop = 0;
   });
   const onward = event => {                                  // the link at the end of a page opens the page it names
-    const link = event.target.closest?.("a.next, a.go"), byKeyboard = event.detail === 0;
+    const link = event.target.closest?.("a.next"), byKeyboard = event.detail === 0;
     // After a mouse click, let go of the name, or the next key pressed (even a screenshot shortcut) puts a ring around it.
     if (!byKeyboard && event.target.closest?.('[data-testid="stTab"]')) setTimeout(() => document.activeElement.blur());
     if (!link) return;
     event.preventDefault();
-    const chat = link.matches(".go"), target = tabs()[chat ? 3 : link.hash.split("-")[1]];
+    const target = tabs()[link.hash.split("-")[1]];
     target?.click();
-    if (chat) { setTimeout(() => askThere(link), 150); return; }   // a button does nothing while its page is still hidden
     if (byKeyboard) target?.focus({ preventScroll: true });
     else setTimeout(() => document.activeElement.blur());
-  };
-  const askThere = link => {                                 // a question in the small chat tile: press the same one on the chat page
-    const same = [...document.querySelectorAll(".st-key-section-ask button")].find(button => button.textContent.trim() === link.textContent.trim());
-    if (same) same.click();
-    else document.querySelector(".st-key-section-ask input")?.focus();
   };
   const waiting = setInterval(() => {
     if (tabs().length < 4) return;

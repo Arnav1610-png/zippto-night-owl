@@ -158,7 +158,6 @@ def answer_page(r, night, day):
             ("Discounts", f"{100 * discount['Bengaluru only']:.0f}%", "", f"Above this, even Bengaluru loses money. With Mumbai, {100 * discount['C']:.0f}%."),
             ("Mumbai's trial", f"{trial['Mumbai']['needed']:.1f}", "a night", "Fewer orders than this from 4 to 31 January 2027, and we pause it."),
             ("Store costs", f"{100 * max(trial[c]['saving_needed'] for c in ('Gurugram', 'Hyderabad')):.0f}%", "", "Must really stop when a city pauses, or pausing doesn't pay.")])
-        bento.ask([ask.EXAMPLES[0], ask.EXAMPLES[2], ask.EXAMPLES[3]])
         bento.footnotes(
             "One square is one order at one store on one night, estimated from customers who always paid. Point at or tap a city to see its money, on the cost sheet's rule. "
             "Every result covers the same 8 weeks. We assume day orders stay the same if nights stop: they didn't fall when nights began, but no city has tested it.")

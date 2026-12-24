@@ -169,7 +169,9 @@ ours, today = decision["options"]["Official"]["C"], decision["options"]["Officia
 check("Our plan's tile matches the report", all(shows(text) for text in (f'huge">{rupees(ours[0] / 1e5, 2)} lakh', f"{rupees(ours[1] / 1e5, 2)} to {rupees(ours[2] / 1e5, 2)} lakh", f"<b>{rupees(-today / 1e5, 2)} lakh</b>")))
 weeks = json.loads((ROOT / "app" / "data" / "results.json").read_text(encoding="utf-8"))["experiment"]["weekly"]
 check("Lift tile shows every week", all(shows(f"<b>Week {w['week']}</b><b>{abs(w['lift']) if abs(w['lift']) < 0.05 else w['lift']:.1f}%</b>") for w in weeks))
-check("Questions in the small chat tile are real chat questions", all(shows(f'target="_self">{q}</a>') for q in (ask.EXAMPLES[0], ask.EXAMPLES[2], ask.EXAMPLES[3])))
+for question in ask.EXAMPLES:
+    next(button for button in page.button if button.label == question).click().run()
+    check(f"Example question is answered when pressed: {question}", not page.exception and any(ask.match(question)[0].title == block.value for block in page.subheader))
 
 
 def drilled(title, rows):
