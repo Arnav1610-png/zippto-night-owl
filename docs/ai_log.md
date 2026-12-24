@@ -63,3 +63,14 @@ What I asked, what came back, how we checked it, and real mistakes only.
 - **Mistake: wrong advice about the live app.** Claude said one visit a day would keep it awake. Streamlit's limit is 12 hours, and the app was asleep when checked.
 - **Mistake: one city's number used for two.** The text said Gurugram and Hyderabad both need about 38 orders. Hyderabad needs 36.
 - **Mistake: an update broke the live page for a few minutes.** The app kept the old results in memory while running the new code, so the first page showed an error. Opening the live link after the update exposed it. The app now reloads its data whenever a data file changes.
+
+## 24 December 2026: dashboard rebuild
+
+- **Asked:** rebuild how the dashboard looks and works, one part at a time, on my instructions. I asked for a smooth opening, city tiles that explain themselves, a readable 24-hour chart, the reasons behind the refund and discount choices, page names that stay on screen, and more white space. I picked the bento layout from pictures of several styles.
+- **Came back:** those parts, and the first page laid out as a bento grid. No number, query or analysis changed.
+- **Checked by:** `tests/check_dashboard.py`, which grew from 33 to 44 checks, filming each movement frame by frame in a browser, and pictures of the pages at phone, tablet and computer widths.
+- **Mistake: a box that jumped on every click.** I noticed that changing the refund choice felt jerky. Filming it showed the title disappearing for a moment, so the box shrank by 36 pixels and sprang back. Everything is now drawn once, in order.
+- **Mistake: a title that vanished.** While fixing that jump, Claude's fade hid the title completely. The measurements looked fine and a picture exposed it.
+- **Mistake: an opening that froze.** The midnight screen stopped halfway when the browser was busy loading charts. Filming it on a busy computer exposed it, and it was rebuilt with a kind of movement that keeps running.
+- **Mistake: a chat tile that didn't ask.** Its questions opened the chat page without asking anything. Testing with real clicks exposed it.
+- **Not tested yet:** a real phone, and the live site.
