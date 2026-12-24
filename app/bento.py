@@ -89,11 +89,14 @@ STYLE = """
    --open goes from 0 to 1 as a city opens. Every place and size below is worked out from it, so all parts move in step. */
 @property --open {syntax: "<number>"; inherits: true; initial-value: 0;}
 .cities {display: grid; box-sizing: border-box; grid-template: 1fr 1fr / 1fr 1fr; gap: 18px; min-height: 520px; --move: .75s cubic-bezier(.35, .12, .1, 1); transition: grid-template-columns var(--move) 60ms, grid-template-rows var(--move) 60ms;}
-.cities:has(.city:nth-child(1):is(:hover, :focus)) {grid-template: 1.9fr 1fr / 2fr 1fr;} .cities:has(.city:nth-child(2):is(:hover, :focus)) {grid-template: 1.9fr 1fr / 1fr 2fr;}
-.cities:has(.city:nth-child(3):is(:hover, :focus)) {grid-template: 1fr 1.9fr / 2fr 1fr;} .cities:has(.city:nth-child(4):is(:hover, :focus)) {grid-template: 1fr 1.9fr / 1fr 2fr;}
+/* Only one city is open at a time: the one under the mouse or, when the mouse is elsewhere, the one chosen by keyboard. */
+.cities:has(.city:nth-child(1):hover), .cities:not(:hover):has(.city:nth-child(1):focus) {grid-template: 1.9fr 1fr / 2fr 1fr;}
+.cities:has(.city:nth-child(2):hover), .cities:not(:hover):has(.city:nth-child(2):focus) {grid-template: 1.9fr 1fr / 1fr 2fr;}
+.cities:has(.city:nth-child(3):hover), .cities:not(:hover):has(.city:nth-child(3):focus) {grid-template: 1fr 1.9fr / 2fr 1fr;}
+.cities:has(.city:nth-child(4):hover), .cities:not(:hover):has(.city:nth-child(4):focus) {grid-template: 1fr 1.9fr / 1fr 2fr;}
 .city {position: relative; overflow: hidden; container-type: size; box-sizing: border-box; padding: 20px 22px; border-radius: 22px; background: #FFFFFF; box-shadow: var(--shadow); cursor: default; outline: none; white-space: nowrap;
        --open: 0; transition: --open var(--move) 60ms, box-shadow var(--move) 60ms; --wide: max(0px, min(100cqw, (100cqh - 112px) * 2.07));}
-.city:is(:hover, :focus) {--open: 1; box-shadow: 0 2px 4px rgba(15, 28, 58, .08), 0 16px 38px rgba(15, 28, 58, .13);} .city:focus-visible {box-shadow: 0 0 0 2.5px var(--night);}
+.city:is(:hover, :where(.cities:not(:hover)) :focus) {--open: 1; box-shadow: 0 2px 4px rgba(15, 28, 58, .08), 0 16px 38px rgba(15, 28, 58, .13);} .city:focus-visible {box-shadow: 0 0 0 2.5px var(--night);}
 .city .top {display: flex; justify-content: space-between; gap: 6px; height: 22px; font-size: clamp(.72rem, 7cqw, .875rem); color: var(--quiet);}
 .city .word {font-weight: 600;} .city .bad {color: var(--loss);} .city .good {color: var(--night);}
 .city .value {height: 46px; line-height: 44px; font-size: clamp(1.2rem, 12.6cqw, 1.6rem); font-weight: 600; color: var(--ink);} .city .unit {font-size: clamp(.68rem, 6.4cqw, .8rem); font-weight: 400; color: var(--quiet);}
@@ -102,7 +105,7 @@ STYLE = """
 .city i.square {margin-right: 8px;} .city .spare {background: var(--night);} .city .missing {border: 1.5px solid var(--loss); background: #FBEFED;}
 .city .needs {margin-left: 6px; font-weight: 400; color: var(--quiet);}
 .city .more {position: absolute; top: 140px; left: 22px; width: max(180px, 100cqw); font-size: .84rem; line-height: 1.7; color: var(--quiet); white-space: normal;}
-.city .more, .city .needs {opacity: 0; transition: opacity .15s;} .city:is(:hover, :focus) :is(.more, .needs) {opacity: 1; transition: opacity .4s .3s;}
+.city .more, .city .needs {opacity: 0; transition: opacity .15s;} .city:is(:hover, :where(.cities:not(:hover)) :focus) :is(.more, .needs) {opacity: 1; transition: opacity .4s .3s;}
 .city .more b {font-weight: 600; color: var(--ink);} .city .more b.bad {color: var(--loss);} .city .row {display: flex; justify-content: space-between;} .city .chance {font-size: .78rem; white-space: nowrap;}
 .city .more .next-step {margin: 10px 0 0; font-size: .84rem; line-height: 1.45; color: var(--ink);}
 .city .now, .city .pays {display: inline-block; width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; margin-right: 7px;}
@@ -134,7 +137,7 @@ STYLE = """
   .read:not(.hours) .readout {font-size: .78rem; padding: 6px 10px;} .read .readout > * {margin-right: 10px;}
   .gain .huge {font-size: 2.5rem;}
   .cities, .cities:has(.city:hover), .cities:has(.city:focus) {display: flex !important; flex-direction: column; gap: 14px; min-height: 0;}
-  .city {flex: none; height: 134px; padding: 18px; border-radius: 18px; transition: height var(--move), box-shadow var(--move);} .city:is(:hover, :focus) {height: 322px;}
+  .city {flex: none; height: 134px; padding: 18px; border-radius: 18px; transition: height var(--move), box-shadow var(--move);} .city:is(:hover, :where(.cities:not(:hover)) :focus) {height: 322px;}
   .city .top {font-size: .875rem;} .city .value {font-size: 1.6rem;} .city .unit {font-size: .8rem;}
   .city svg {left: calc(100% - 18px - 130px); top: 50px; width: 130px;} .city .gap {left: 18px; top: 86px;} .city .gap .needs {display: block; margin: 0 0 0 19px;} .city .more {left: 18px; top: 140px;}
   .plans {display: flex; flex-direction: column;} .plan {order: 2;} .plan.head {order: 0;} .plan.ours {order: 1;} .plans .foot {order: 3;}  /* our plan first, next to the buttons */
@@ -305,6 +308,8 @@ export default function () {
   };
   const focus = event => { if (event.target.matches?.(".read:focus-visible") && event.target !== chart) show(event.target, 0); };
   const blur = event => { if (event.target === chart) hide(); };   // not when another chart is already being read
+  // After a mouse click, let go of a city or a plan. Otherwise it stays open, and the next key pressed puts a ring around it.
+  const release = event => { if (event.pointerType === "mouse" && document.activeElement.matches(".city, .plan")) document.activeElement.blur(); };
   const leave = event => { if (event.pointerType === "mouse") hide(); };
 
   const prepare = setInterval(() => {                        // the charts can arrive a moment after this code
@@ -314,7 +319,7 @@ export default function () {
     boxes.forEach(box => Object.entries({ tabindex: 0, role: "slider", "aria-valuemin": 0, "aria-valuemax": box.querySelectorAll(".step").length - 1, "aria-valuenow": 0 })
       .forEach(([name, value]) => box.setAttribute(name, value)));
   }, 100);
-  const events = { pointermove: point, pointerdown: point, keydown: keys, focusin: focus, focusout: blur };
+  const events = { pointermove: point, pointerdown: point, pointerup: release, keydown: keys, focusin: focus, focusout: blur };
   Object.entries(events).forEach(([name, run]) => document.addEventListener(name, run));
   document.documentElement.addEventListener("pointerleave", leave);
   return () => {
