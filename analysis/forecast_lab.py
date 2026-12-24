@@ -1,10 +1,9 @@
 """Can the 4-week night forecast be made better, and what happens in other scenarios?
 
 Run it after analysis/run_all.py. It only reads the database. It writes docs/forecast_lab.md, the pictures
-docs/images/forecast_lab_*.svg and app/data/forecast_scenarios.json. The published forecast in analysis/forecast.py
-is not changed.
+docs/images/forecast_lab_*.svg and app/data/forecast_scenarios.json. analysis/forecast.py takes its 95% range from here.
 
-THE PLAN, written down and committed before any new method was scored (25 December 2026).
+THE PLAN, written down and committed before any new method was scored (24 December 2026).
 Only the scores of the four published methods were known at that point.
 
 Methods, 8 in all:
@@ -258,6 +257,13 @@ def with_range(h, people, method, ahead=4, count=4000, seed=SEED):
     return out
 
 
+def weekly_range(real, people, method=last_week):
+    """One 95% range that holds for any of the next 4 weeks, to the nearest 10: the range the report and the dashboard show."""
+    r = with_range(real, people, method)
+    places = {"All cities": (r["total"][1], r["total"][2]), **{city: (r["city"][1][c], r["city"][2][c]) for c, city in enumerate(CITIES)}}
+    return {place: (int(round(low.min(), -1)), int(round(high.max(), -1))) for place, (low, high) in places.items()}
+
+
 def held(real, people):
     """In the real tests, how often did each method's 95% range hold the answer? Each range uses only the weeks seen by then."""
     actual, out = real["orders"].sum(1)[0], {}
@@ -317,7 +323,7 @@ def part_1(real, people, count=4000):
     r["needed_range"] = {"total": 100 * np.quantile(off_total, 0.95), "city": 100 * np.quantile(off_city, 0.95, axis=(0, 2))}
     r["rule_this_narrow"] = (published_range(first_8)[1] <= total_now[0]).mean()
     r["held"] = held(real, people)
-    r["simple"], r["count"] = with_range(real, people, last_week), with_range(real, people, count_model)
+    r["simple"], r["now"] = with_range(real, people, last_week), weekly_range(real, people)
     return r
 
 
@@ -500,9 +506,9 @@ def pictures(real, one, two):
              f'<polyline points="{" ".join(f"{x(i + 1):.1f},{y(v):.1f}" for i, v in enumerate(totals))}" fill="none" stroke="{BLUE}" stroke-width="3"/>',
              *[f'<circle cx="{x(i + 1):.1f}" cy="{y(v):.1f}" r="5" fill="{BLUE}"/>' for i, v in enumerate(totals)], stroke(x(9), y(middle[0]), x(12), y(middle[0]), BLUE, 3, "2 8"),
              *[words(x(i), 446, str(i), "middle", QUIET) for i in range(1, 13)], words(x(4.5), 468, "Week since launch", "middle", QUIET), words(x(10.5), 468, "Next 4 weeks", "middle", QUIET),
-             words(x(10.5), y(middle[0] * (1 + old)) - 40, "Published range, dashed", "middle", QUIET, size=13), words(x(10.5), y(low.min()) + 24, "Range it should be", "middle", BLUE, 600, 13)]
-    picture("range", f"Same forecast, wider range: {round(low.min(), -1):,.0f} to {round(high.max(), -1):,.0f} orders a week",
-            f'The published range would hold the answer {100 * one["published_holds"]["total"]:.0f}% of the time. The scale starts at 3,000.', 490, body)
+             words(x(10.5), y(middle[0] * (1 + old)) - 40, "First range, dashed", "middle", QUIET, size=13), words(x(10.5), y(low.min()) + 24, "New range", "middle", BLUE, 600, 13)]
+    picture("range", f"Same forecast, wider range: {one['now']['All cities'][0]:,} to {one['now']['All cities'][1]:,} orders a week",
+            f'The first range would hold the answer {100 * one["published_holds"]["total"]:.0f}% of the time. The scale starts at 3,000.', 490, body)
 
     # 3. The best scenario: our plan.
     rows = {r["city"]: r for r in two["scenarios"]["3"]["rows"] if r["week"] == "All 4 weeks"}
@@ -536,8 +542,7 @@ def write_json(one, two):
 
 
 def write_page(one, two, checks):
-    simple, count_, m = one["simple"], one["count"], one["methods"]
-    low, high = simple["total"][1].min(), simple["total"][2].max()
+    simple, m, now = one["simple"], one["methods"], one["now"]
     all_4 = lambda key, city="All cities": next(r for r in two["scenarios"][key]["rows"] if r["city"] == city and r["week"] == "All 4 weeks")
     plan, trial, tip = all_4("3"), two["trial"], two["tipping"]
     room = m[SIMPLE]["miss"] - one["best_possible"]
@@ -549,8 +554,8 @@ def write_page(one, two, checks):
         "# Can the night forecast be better, and what if things change?", "", "Written by `analysis/forecast_lab.py`. Do not edit by hand. Ranges are 95%.", "",
         "## The answer", "",
         f"- **Keep the simple method.** \"{SIMPLE}\" says {simple['total'][0][0]:,.0f} night orders a week. None of the seven other methods beats it by more than luck explains.",
-        f"- **Widen its range.** The published range is {simple['total'][0][0] * (1 - one['published_range']['total'] / 100):,.0f} to {simple['total'][0][0] * (1 + one['published_range']['total'] / 100):,.0f}. "
-        f"It would hold the answer about {100 * one['published_holds']['total']:.0f}% of the time, not 95%. It should be about **{round(low, -1):,.0f} to {round(high, -1):,.0f}**.",
+        f"- **Its range had to be wider.** The range we first published was {simple['total'][0][0] * (1 - one['published_range']['total'] / 100):,.0f} to {simple['total'][0][0] * (1 + one['published_range']['total'] / 100):,.0f}. "
+        f"It would hold the answer about {100 * one['published_holds']['total']:.0f}% of the time, not 95%. The published range is now **{now['All cities'][0]:,} to {now['All cities'][1]:,}**.",
         f"- **The best scenario is our plan.** Bengaluru and Mumbai, with everyone paying, make Rs {lakh(plan['margin'])} lakh in 4 weeks ({span(plan['margin_low'], plan['margin_high'], lakh)}). Bengaluru brings in {lakh(all_4('3', 'Bengaluru')['margin'])} of that.",
         f"- **Mumbai's trial is close to a coin toss.** This forecast gives it a {100 * trial['chance']:.0f}% chance, and `decision.md` gives {100 * trial['published_chance']:.0f}%. We can't tell which is right before the trial.", "",
         "![Methods](images/forecast_lab_methods.svg)", "", "## The methods", "",
@@ -567,12 +572,13 @@ def write_page(one, two, checks):
         "\"Same as last week\" copies one week, so it copies that week's luck too, and then the next week brings its own. A range must cover both.", "",
         "| | " + " | ".join(CITIES) + " | All cities |", "|---|" + "---:|" * 5,
         f"| Forecast, orders a week | " + " | ".join(num(v) for v in simple["city"][0][:, 0]) + f" | {simple['total'][0][0]:,.0f} |",
-        "| Published range | " + " | ".join(span(v * (1 - w / 100), v * (1 + w / 100), num) for v, w in zip(simple["city"][0][:, 0], one["published_range"]["city"])) + f" | {span(simple['total'][0][0] * (1 - one['published_range']['total'] / 100), simple['total'][0][0] * (1 + one['published_range']['total'] / 100), num)} |",
+        "| First published range | " + " | ".join(span(v * (1 - w / 100), v * (1 + w / 100), num) for v, w in zip(simple["city"][0][:, 0], one["published_range"]["city"])) + f" | {span(simple['total'][0][0] * (1 - one['published_range']['total'] / 100), simple['total'][0][0] * (1 + one['published_range']['total'] / 100), num)} |",
         "| How often that would hold | " + " | ".join(f"{100 * v:.0f}%" for v in one["published_holds"]["city"]) + f" | {100 * one['published_holds']['total']:.0f}% |",
-        *[f"| Better range, {week} | " + " | ".join(span(simple["city"][1][c, w], simple["city"][2][c, w], num) for c in range(4)) + f" | {span(simple['total'][1][w], simple['total'][2][w], num)} |" for w, week in enumerate(WEEKS)],
-        "| Better range, 4 weeks added up | " + " | ".join(span(simple["city sum"][1][c], simple["city sum"][2][c], num) for c in range(4)) + f" | {span(simple['sum'][1], simple['sum'][2], num)} |", "",
-        f"The rule behind the published range is not wrong, but it learned from 10 overlapping tests. By luck they went well: the same rule gives a range this narrow in only {100 * one['rule_this_narrow']:.0f}% of histories. The better range leans down a little, because the last of the free-delivery effect is still fading.", "",
-        "The old range is on page 9 of `report/report.pdf` (chart and table), on the forecast tile of the dashboard's first page, in `habit_and_forecast.md` and in `app/data/results.json`. Nothing there has been changed.", "",
+        "| **Published now, for any of the 4 weeks** | " + " | ".join(f"**{span(*now[c], num)}**" for c in CITIES) + f" | **{span(*now['All cities'], num)}** |",
+        *[f"| Exact range, {week} | " + " | ".join(span(simple["city"][1][c, w], simple["city"][2][c, w], num) for c in range(4)) + f" | {span(simple['total'][1][w], simple['total'][2][w], num)} |" for w, week in enumerate(WEEKS)],
+        "| Exact range, 4 weeks added up | " + " | ".join(span(simple["city sum"][1][c], simple["city sum"][2][c], num) for c in range(4)) + f" | {span(simple['sum'][1], simple['sum'][2], num)} |", "",
+        f"The rule behind the first range was not wrong, but it learned from 10 overlapping tests. By luck they went well: the same rule gives a range this narrow in only {100 * one['rule_this_narrow']:.0f}% of histories. The new range leans down a little, because the last of the free-delivery effect is still fading.", "",
+        "The new range is on page 9 of `report/report.pdf` (chart and table), on the forecast tile of the dashboard's first page, in `habit_and_forecast.md` and in `app/data/results.json`. The forecast itself did not change.", "",
         "## The best scenario: our plan", "", "![Our plan](images/forecast_lab_plan.svg)", "",
         "Only Bengaluru and Mumbai stay open at night, and everyone pays Rs 25. 23 November to 20 December 2026. Orders are for an average week, and margin is for all 4 weeks, in lakh rupees after Rs 2,300 for each store and night.", "",
         "| City | Orders a week | Orders per store each night | Needed to pay for the store | Margin, Rs lakh |", "|---|---:|---:|---:|---:|",

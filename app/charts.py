@@ -102,14 +102,14 @@ def options(rows):
     return fig
 
 
-def forecast(weekly, predicted, miss):
-    """weekly: actual orders for weeks 1-8; predicted: weeks 9-12."""
+def forecast(weekly, predicted, low, high):
+    """weekly: actual orders for weeks 1-8; predicted: weeks 9-12; low and high: the 95% range for any of them."""
     fig = go.Figure()
     fig.add_scatter(x=list(range(1, 9)), y=weekly, mode="lines+markers", name="Actual",
                     line=dict(color=NIGHT, width=2), marker=dict(size=8),
                     hovertemplate="Week %{x}: %{y:,.0f}<extra></extra>")
     weeks = list(range(9, 13))
-    fig.add_scatter(x=weeks + weeks[::-1], y=[p * (1 + miss) for p in predicted] + [p * (1 - miss) for p in predicted[::-1]],
+    fig.add_scatter(x=weeks + weeks[::-1], y=[high] * 4 + [low] * 4,
                     fill="toself", fillcolor="rgba(36, 88, 143, 0.16)", line=dict(width=0), mode="lines",
                     name="95% range", hoverinfo="skip")
     fig.add_scatter(x=weeks, y=predicted, mode="lines", name="Forecast",

@@ -5,7 +5,7 @@ Written by `analysis/forecast_lab.py`. Do not edit by hand. Ranges are 95%.
 ## The answer
 
 - **Keep the simple method.** "Same as last week" says 3,538 night orders a week. None of the seven other methods beats it by more than luck explains.
-- **Widen its range.** The published range is 3,427 to 3,649. It would hold the answer about 76% of the time, not 95%. It should be about **3,330 to 3,680**.
+- **Its range had to be wider.** The range we first published was 3,427 to 3,649. It would hold the answer about 76% of the time, not 95%. The published range is now **3,330 to 3,680**.
 - **The best scenario is our plan.** Bengaluru and Mumbai, with everyone paying, make Rs 0.33 lakh in 4 weeks (0.12 to 0.55). Bengaluru brings in 0.32 of that.
 - **Mumbai's trial is close to a coin toss.** This forecast gives it a 57% chance, and `decision.md` gives 36%. We can't tell which is right before the trial.
 
@@ -40,17 +40,18 @@ The methods and the rule for winning were fixed and committed before any new met
 | | Bengaluru | Mumbai | Gurugram | Hyderabad | All cities |
 |---|---:|---:|---:|---:|---:|
 | Forecast, orders a week | 1,223 | 1,111 | 619 | 585 | 3,538 |
-| Published range | 1,159 to 1,287 | 1,028 to 1,194 | 569 to 669 | 538 to 632 | 3,427 to 3,649 |
+| First published range | 1,159 to 1,287 | 1,028 to 1,194 | 569 to 669 | 538 to 632 | 3,427 to 3,649 |
 | How often that would hold | 78% | 91% | 85% | 83% | 76% |
-| Better range, 23-29 Nov | 1,120 to 1,316 | 1,013 to 1,198 | 548 to 685 | 515 to 648 | 3,355 to 3,677 |
-| Better range, 30 Nov-6 Dec | 1,115 to 1,305 | 1,014 to 1,191 | 544 to 679 | 512 to 644 | 3,339 to 3,663 |
-| Better range, 7-13 Dec | 1,110 to 1,306 | 1,006 to 1,188 | 540 to 681 | 509 to 645 | 3,328 to 3,658 |
-| Better range, 14-20 Dec | 1,111 to 1,303 | 1,006 to 1,187 | 542 to 678 | 508 to 642 | 3,330 to 3,652 |
-| Better range, 4 weeks added up | 4,530 to 5,148 | 4,116 to 4,683 | 2,224 to 2,658 | 2,098 to 2,525 | 13,492 to 14,509 |
+| **Published now, for any of the 4 weeks** | **1,110 to 1,320** | **1,010 to 1,200** | **540 to 680** | **510 to 650** | **3,330 to 3,680** |
+| Exact range, 23-29 Nov | 1,120 to 1,316 | 1,013 to 1,198 | 548 to 685 | 515 to 648 | 3,355 to 3,677 |
+| Exact range, 30 Nov-6 Dec | 1,115 to 1,305 | 1,014 to 1,191 | 544 to 679 | 512 to 644 | 3,339 to 3,663 |
+| Exact range, 7-13 Dec | 1,110 to 1,306 | 1,006 to 1,188 | 540 to 681 | 509 to 645 | 3,328 to 3,658 |
+| Exact range, 14-20 Dec | 1,111 to 1,303 | 1,006 to 1,187 | 542 to 678 | 508 to 642 | 3,330 to 3,652 |
+| Exact range, 4 weeks added up | 4,530 to 5,148 | 4,116 to 4,683 | 2,224 to 2,658 | 2,098 to 2,525 | 13,492 to 14,509 |
 
-The rule behind the published range is not wrong, but it learned from 10 overlapping tests. By luck they went well: the same rule gives a range this narrow in only 4% of histories. The better range leans down a little, because the last of the free-delivery effect is still fading.
+The rule behind the first range was not wrong, but it learned from 10 overlapping tests. By luck they went well: the same rule gives a range this narrow in only 4% of histories. The new range leans down a little, because the last of the free-delivery effect is still fading.
 
-The old range is on page 9 of `report/report.pdf` (chart and table), on the forecast tile of the dashboard's first page, in `habit_and_forecast.md` and in `app/data/results.json`. Nothing there has been changed.
+The new range is on page 9 of `report/report.pdf` (chart and table), on the forecast tile of the dashboard's first page, in `habit_and_forecast.md` and in `app/data/results.json`. The forecast itself did not change.
 
 ## The best scenario: our plan
 

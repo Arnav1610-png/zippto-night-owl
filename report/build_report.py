@@ -316,11 +316,10 @@ ordered at night, as the table shows, so it is not a sign of a night habit eithe
 <h2>The next four weeks look flat (Bonus)</h2>
 <p>If nothing changes, expect about {predicted[0]:,.0f} night orders a week from 23 November to 20 December 2026, or
 {sum(predicted):,.0f} over the four weeks.</p>
-{chart(charts.forecast(weekly, predicted, f['total_miss']), 270)}
+{chart(charts.forecast(weekly, predicted, *f['range']['All cities']), 270)}
 {table(["Orders per week", *cities, "All"], [
     ["Forecast", *(f"{f['forecast'][c]['9']:,.0f}" for c in cities), f"{predicted[0]:,.0f}"],
-    ["95% range", *(f"{f['forecast'][c]['9'] * (1 - f['city_miss'][c]):,.0f} to {f['forecast'][c]['9'] * (1 + f['city_miss'][c]):,.0f}" for c in cities),
-     f"{predicted[0] * (1 - f['total_miss']):,.0f} to {predicted[0] * (1 + f['total_miss']):,.0f}"]])}
+    ["95% range", *(f"{low:,} to {high:,}" for low, high in (f["range"][c] for c in [*cities, "All cities"]))]])}
 <p>I tried four simple methods on weeks they had not seen. "Same as last week" missed by the least,
 {f['scores'][f['winner']]:.1f}% on average. The others missed by {sorted(f['scores'].values())[1]:.1f}% to {max(f['scores'].values()):.1f}%.
 The free-delivery lift had already reached zero in week 8, so the last week includes the fade.</p>

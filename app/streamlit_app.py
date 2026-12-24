@@ -154,7 +154,7 @@ def answer_page(r, night, day):
             [bento.city(city, word, tone, trial[city]["expected"], trial[city]["needed"], money[city], lowest, highest, advice[city]) for city, word, tone in VERDICTS])
 
         bento.next_weeks([sum(f["weekly"][c][str(w)] for c in f["weekly"]) for w in range(1, 9)],
-                         [sum(f["forecast"][c][str(w)] for c in f["forecast"]) for w in range(9, 13)], f["total_miss"])
+                         [sum(f["forecast"][c][str(w)] for c in f["forecast"]) for w in range(9, 13)], *f["range"]["All cities"])
         bento.numbers([
             ("Refunds", f"{100 * refund['Bengaluru only']:.0f}%", "", f"Above this, even Bengaluru loses money. With Mumbai, {100 * refund['C']:.0f}%."),
             ("Discounts", f"{100 * discount['Bengaluru only']:.0f}%", "", f"Above this, even Bengaluru loses money. With Mumbai, {100 * discount['C']:.0f}%."),

@@ -81,7 +81,8 @@ now, last = simple["All cities", "23-29 Nov"], sum(total[city, 8] for city in la
 formula = 1.96 * sqrt(2 * last)
 check("The simple method still says last week", now["orders"] == last == 3538)
 check("The new range is as wide as the formula says", near((now["high"] - now["low"]) / 2, formula, share=0.08), f" (+/-{(now['high'] - now['low']) / 2:.0f} against +/-{formula:.0f})")
-half = published["forecast"]["total_miss"]
+half = lab.published_range(real)[1][0]  # the rule behind the range we first published
+check("The first range was 3,427 to 3,649", (round(last * (1 - half)), round(last * (1 + half))) == (3427, 3649))
 lift_left = [start * keep ** week for week in range(7, 12)]
 drift = np.mean([(2 + later) / (2 + lift_left[0]) - 1 for later in lift_left[1:]])  # the last of the free effect still fading
 spread = sqrt(2 / (last * (1 + drift)))
@@ -140,11 +141,28 @@ for city, c in (("Bengaluru", 0), ("Mumbai", 1)):
     fall = 1 - 2300 / earns[city, "control"] / (level[c] * everyone[c] / 28)
     check(f"How far {city}'s orders can fall, by hand", near(fall, data["fall_before_a_loss"][city]["fall"], size=0.004), f" ({100 * fall:.1f}%)")
 
-# ---------- 6. Same result every time, and nothing published was touched ----------
+# ---------- 6. Every published place shows the forecast of 3,538 with the new range ----------
+ranges = {place: tuple(values) for place, values in published["forecast"]["range"].items()}
+check("The published range is 3,330 to 3,680, and comes from the lab", ranges["All cities"] == (3330, 3680) and ranges == lab.weekly_range(real, people))
+check("It covers the exact range of each week, to the nearest 10", all(near(edge, value, size=5) for place, (low, high) in ranges.items() for edge, value in (
+    (low, min(r["low"] for (city, week), r in simple.items() if city == place and week != "All 4 weeks")), (high, max(r["high"] for (city, week), r in simple.items() if city == place and week != "All 4 weeks")))))
+check("The forecast itself did not change", sum(published["forecast"]["forecast"][city]["9"] for city in lab.CITIES) == 3538 and published["forecast"]["others"][lab.SIMPLE] == 14152)
+habit = (ROOT / "docs" / "habit_and_forecast.md").read_text(encoding="utf-8")
+check("docs/habit_and_forecast.md shows it for all 4 weeks", habit.count("3,538 (3,330 to 3,680)") == 4 and "3,427" not in habit)
+try:
+    report = subprocess.run(["pdftotext", "-layout", str(ROOT / "report" / "report.pdf"), "-"], capture_output=True, encoding="utf-8").stdout
+    check("The report shows it, and the old one is gone", all(text in report for text in ("3,330 to 3,680", *(f"{low:,} to {high:,}" for low, high in ranges.values()))) and "3,427" not in report and "3,649" not in report)
+except FileNotFoundError:
+    print("SKIP  The report was not read: pdftotext is not installed")
+
+# ---------- 7. Same result every time, and nothing else was touched ----------
 before = [hashlib.sha256(file.read_bytes()).hexdigest() for file in OUTPUTS]
 subprocess.run([sys.executable, str(ROOT / "analysis" / "forecast_lab.py")], check=True, capture_output=True)
 check("Running it again gives exactly the same files", before == [hashlib.sha256(file.read_bytes()).hexdigest() for file in OUTPUTS], f" ({len(OUTPUTS)} files)")
 changed = subprocess.run(["git", "diff", "--name-only", "main"], cwd=ROOT, capture_output=True, text=True).stdout.split() + subprocess.run(["git", "ls-files", "--others", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True).stdout.split()
-check("Only the forecast lab's own files are new or changed", all("forecast_lab" in name or name == "app/data/forecast_scenarios.json" for name in changed), f" ({len(set(changed))} files)")
+ALLOWED = {"app/data/forecast_scenarios.json", "analysis/forecast.py", "app/bento.py", "app/charts.py", "app/streamlit_app.py", "app/data/results.json", "docs/habit_and_forecast.md", "report/build_report.py", "report/report.pdf", "tests/check_dashboard.py"}
+others = [name for name in changed if "forecast_lab" not in name and name not in ALLOWED]
+if subprocess.run(["git", "branch", "--show-current"], cwd=ROOT, capture_output=True, text=True).stdout.strip() == "forecast-lab":
+    check("Only the forecast lab and the places that show the range have changed", not others, f" ({len(set(changed))} files){' '.join(others)}")
 print(f"\nFinished: {ran - failed} of {ran} passed")
 sys.exit(1 if failed else 0)

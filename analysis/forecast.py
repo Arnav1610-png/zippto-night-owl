@@ -10,6 +10,8 @@ import duckdb
 import numpy as np
 import pandas as pd
 
+import forecast_lab
+
 ROOT = Path(__file__).parents[1]
 os.chdir(ROOT)
 
@@ -79,13 +81,11 @@ def run(con):
     future = [9, 10, 11, 12]
     forecast = METHODS[winner](free, control, future)
     others = {name: method(free, control, future).sum().sum() for name, method in METHODS.items()}
-    # Range: the typical miss in the held-out weeks, doubled (about 95% if misses are bell-shaped).
-    won = misses[misses.method == winner]
-    city_miss = 1.96 * np.sqrt((won.error ** 2).groupby(won.city).mean())
-    totals = won.groupby(["seen", "week"])[["guess", "actual"]].sum()
-    total_miss = 1.96 * np.sqrt(((totals.guess / totals.actual - 1) ** 2).mean())
+    # Range: the method is run on thousands of made-up histories like ours (see forecast_lab.py), so it covers the luck
+    # in the week it copies and in the week it predicts. The first range came from 10 held-out tests and was too narrow.
+    ranges = forecast_lab.weekly_range(*forecast_lab.load(con), forecast_lab.METHODS[winner])
     return {"habit": habit, "weekly": actual, "scores": scores, "winner": winner,
-            "forecast": forecast, "city_miss": city_miss, "total_miss": total_miss, "others": others}
+            "forecast": forecast, "range": ranges, "others": others}
 
 
 def main():
@@ -99,8 +99,9 @@ def main():
     r["habit_gap"] = (gap, gap - gap_error, gap + gap_error)
     dates = ["23-29 Nov", "30 Nov-6 Dec", "7-13 Dec", "14-20 Dec"]
 
-    def band(value, miss):
-        return f"{value:,.0f} ({value * (1 - miss):,.0f} to {value * (1 + miss):,.0f})"
+    def band(value, place):
+        low, high = r["range"][place]
+        return f"{value:,.0f} ({low:,.0f} to {high:,.0f})"
 
     lines = [
         "# Do night users order more by day? And what comes next?", "",
@@ -119,8 +120,8 @@ def main():
         *[f"| {name} | {score:.1f}% |" for name, score in r["scores"].items()], "",
         f"Best method: **{r['winner']}**.", "",
         "| Week | " + " | ".join(CITIES) + " | All cities |", "|---|" + "---:|" * 5,
-        *["| " + " | ".join([d] + [band(f.loc[w, c], r["city_miss"][c]) for c in CITIES]
-                            + [band(f.loc[w].sum(), r["total_miss"])]) + " |" for d, w in zip(dates, f.index)],
+        *["| " + " | ".join([d] + [band(f.loc[w, c], c) for c in CITIES]
+                            + [band(f.loc[w].sum(), "All cities")]) + " |" for d, w in zip(dates, f.index)],
         "| **4 weeks** | " + " | ".join([f"**{f[c].sum():,.0f}**" for c in CITIES] + [f"**{f.sum().sum():,.0f}**"]) + " |", "",
         "Four-week total from each method: " + "; ".join(f"{n} {v:,.0f}" for n, v in r["others"].items()) + ".", "",
         "Eight weeks can support a guess about the next four. They cannot show holidays, festivals, "

@@ -779,13 +779,28 @@
     "12": 585
    }
   },
-  "city_miss": {
-   "Bengaluru": 0.05208864328421553,
-   "Gurugram": 0.0813023893790326,
-   "Hyderabad": 0.07971140427361813,
-   "Mumbai": 0.07465643269862483
+  "range": {
+   "All cities": [
+    3330,
+    3680
+   ],
+   "Bengaluru": [
+    1110,
+    1320
+   ],
+   "Mumbai": [
+    1010,
+    1200
+   ],
+   "Gurugram": [
+    540,
+    680
+   ],
+   "Hyderabad": [
+    510,
+    650
+   ]
   },
-  "total_miss": 0.031431791709314746,
   "others": {
    "Same as last week": 14152,
    "Average of last 4 weeks": 14280.0,

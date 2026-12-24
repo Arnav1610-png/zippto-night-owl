@@ -249,20 +249,20 @@ def lift(weekly):
     tile("lift", f'<div class="lift"><div class="tile-title">{title}</div>{chart}</div>')
 
 
-def next_weeks(actual, predicted, miss):
+def next_weeks(actual, predicted, low, high):
     """Eight weeks of night orders and the forecast for the next four, with its 95% range."""
     width, height = 460, 272
     x = lambda week: 40 + (width - 56) * (week - 1) / 11
     y = lambda value: height - 26 - (height - 74) * value / 4400
     past = [(x(i + 1), y(v)) for i, v in enumerate(actual)]
     ahead = [(x(i + 9), y(v)) for i, v in enumerate(predicted)]
-    top, bottom = y(predicted[0] * (1 + miss)), y(predicted[0] * (1 - miss))
+    top, bottom = y(high), y(low)
     drawing = ("".join(_stroke(40, y(v), width - 8, y(v), "#59616B" if v == 0 else "#E3E7EC") + _text(32, y(v) + 4, f"{v:,}", "end") for v in (0, 2000, 4000))
                + f'<rect x="{x(9):.1f}" width="{x(12) - x(9):.1f}" y="{top:.1f}" height="{bottom - top:.1f}" fill="#C9D7E6" rx="2"/>'
                + _path(past) + _dots(past) + _path(ahead, "7 5")
                + _text(x(4.5), height - 5, "Weeks 1 to 8") + _text(x(10.5), height - 5, "Next 4 weeks"))
     tips = [f"<b>Week {i + 1}</b><span><b>{v:,}</b> orders</span>" for i, v in enumerate(actual)]
-    tips += [f"<b>Week {i + 9}</b><span>about <b>{v:,}</b></span><span>{v * (1 - miss):,.0f} to {v * (1 + miss):,.0f}</span>" for i, v in enumerate(predicted)]
+    tips += [f"<b>Week {i + 9}</b><span>about <b>{v:,}</b></span><span>{low:,} to {high:,}</span>" for i, v in enumerate(predicted)]
     title = f"Expect about {round(predicted[0], -2):,.0f} night orders a week"
     chart = _line(width, height, [(*spot, tip) for spot, tip in zip(past + ahead, tips)], drawing, title)
     tile("next-weeks", f'<div class="next-weeks"><div><div class="tile-title">{title}</div><div class="tile-note">If nothing changes. The band is the 95% range.</div></div>{chart}</div>')

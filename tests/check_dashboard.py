@@ -253,6 +253,8 @@ check("City title names the cities with enough orders", shows("only Bengaluru ge
 ours, today = decision["options"]["Official"]["C"], decision["options"]["Official"]["A"][0]
 check("Our plan's tile matches the report", all(shows(text) for text in (f'huge">{rupees(ours[0] / 1e5, 2)} lakh', f"{rupees(ours[1] / 1e5, 2)} to {rupees(ours[2] / 1e5, 2)} lakh", f"<b>{rupees(-today / 1e5, 2)} lakh</b>")))
 weeks = json.loads((ROOT / "app" / "data" / "results.json").read_text(encoding="utf-8"))["experiment"]["weekly"]
+forecast = json.loads((ROOT / "app" / "data" / "results.json").read_text(encoding="utf-8"))["forecast"]
+check("Forecast tile shows 3,538 orders and the published range", all(shows(f"<b>Week {w}</b><span>about <b>{sum(c[str(w)] for c in forecast['forecast'].values()):,}</b></span><span>{forecast['range']['All cities'][0]:,} to {forecast['range']['All cities'][1]:,}</span>") for w in range(9, 13)) and shows("3,330 to 3,680"))
 check("Lift tile shows every week", all(shows(f"<b>Week {w['week']}</b><b>{abs(w['lift']) if abs(w['lift']) < 0.05 else w['lift']:.1f}%</b>") for w in weeks))
 for question in ask.EXAMPLES:
     next(button for button in page.button if button.label == question).click().run()
