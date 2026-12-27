@@ -73,4 +73,21 @@ What I asked, what came back, how we checked it, and real mistakes only.
 - **Mistake: a title that vanished.** While fixing that jump, Claude's fade hid the title completely. The measurements looked fine and a picture exposed it.
 - **Mistake: an opening that froze.** The midnight screen stopped halfway when the browser was busy loading charts. Filming it on a busy computer exposed it, and it was rebuilt with a kind of movement that keeps running.
 - **Mistake: a chat tile that didn't ask.** Its questions opened the chat page without asking anything. Testing with real clicks exposed it.
-- **Not tested yet:** a real phone, and the live site.
+
+## 24 and 25 December 2026: Explore, the chat, the experiment page and the forecast
+
+- **Asked:** make the dashboard cover the whole brief, make filters move smoothly, fix the chat, let visitors change the experiment and compare it with ours, and see if the forecast can be better. I chose the calmer experiment page after calling the first picture cluttered.
+- **Came back:** a drill-down from all cities to one store's nights, number cards that open to show what is behind them, a chat that knows about 50 more questions, an experiment page with four choices, and eight forecast methods tested against each other.
+- **Checked by:** `tests/check_dashboard.py`, which grew from 44 to 147 checks, `tests/check_forecast_lab.py` (33 checks), filming every filter change frame by frame, and clicking through the live site signed out at computer and phone width.
+- **Mistake: a forecast range that was too narrow.** The first 95% range, 3,427 to 3,649 orders a week, came from only 10 tests. Testing it on made-up histories showed it would hold the answer about 76% of the time. It is now 3,330 to 3,680 in the report and on the dashboard. The forecast itself did not change, and none of the other methods beat it by more than luck explains.
+- **Mistake: a chat that answered a different question.** "How many customers order at night?" was answered with orders, because the word "customers" was ignored. Trying about 200 questions exposed more like it. The ones we found now get the right answer or are declined.
+- **Mistake: small lines that made tiny changes look big.** Weekly margin moved only from Rs 76.66 to 77.85, but Claude's line looked like a real rise. The lines were replaced by bars that start at zero.
+- **Mistake: charts that were redrawn on every filter change.** I found the page stressful to use. Filming showed the old and new charts on screen together for a moment. The charts now stay in place and slide.
+- **Mistake: two cities open at once.** I noticed text running over other text on the first page. It happened with every pair of cities, so only one can be open now.
+- **Not tested:** a real phone. Phone layouts were checked in a browser at phone width.
+
+## 27 December 2026: before submitting
+
+- **Asked:** go through everything, find the errors and fix them.
+- **Came back:** the report and the memo in one file, links from the dashboard to the report and the code, new screenshots, and this log brought up to date. No published number changed.
+- **Checked by:** every script in `tests/`, reading the report and memo from start to finish, and using the live site signed out.

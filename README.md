@@ -10,9 +10,11 @@ My submission for India AI Open, Round 2, Data Analyst (Build).
 
 **Live dashboard:** https://zippto-midnight-arnav.streamlit.app (if it shows a sleep screen, press the button and wait about 30 seconds)
 
-**Read:** [report](report/report.pdf) · [CFO memo](report/cfo_memo.pdf) · [12 answers](docs/answer_table.md) · [data quality](docs/data_quality.md) · [unit economics](docs/unit_economics.md) · [experiment](docs/experiment.md) · [options](docs/decision.md) · [habit and forecast](docs/habit_and_forecast.md) · [decisions](docs/decisions.md) · [AI log](docs/ai_log.md)
+**Read:** [report and CFO memo in one file](report/report_with_memo.pdf) · [report](report/report.pdf) · [CFO memo](report/cfo_memo.pdf) · [12 answers](docs/answer_table.md) · [data quality](docs/data_quality.md) · [unit economics](docs/unit_economics.md) · [experiment](docs/experiment.md) · [options](docs/decision.md) · [habit and forecast](docs/habit_and_forecast.md) · [forecast tests and scenarios](docs/forecast_lab.md) · [decisions](docs/decisions.md) · [AI log](docs/ai_log.md)
 
-![The dashboard on a computer](docs/images/dashboard.png)
+![The first page on a computer](docs/images/dashboard.png)
+
+![The experiment page, where a visitor can change the test and compare it with ours](docs/images/dashboard_experiment.png)
 
 <img src="docs/images/dashboard_phone.png" alt="The dashboard on a phone" width="320">
 
@@ -28,7 +30,7 @@ py -3.11 -m venv .venv
 
 If `py -3.11` says no runtime was found, run `py -0` to see the name of your Python 3.11 and use that instead, for example `py -V:Astral/CPython3.11.15`.
 
-The dashboard needs only the small files in `app/data`. To rebuild every number, put the supplied dataset files in `data/raw`, then run:
+The dashboard needs only the small files in `app/data`. To rebuild every number, put the supplied dataset files in `data/raw`, then run these. Run `analysis\forecast_lab.py` as well for the forecast tests and scenarios.
 
 ```powershell
 .venv\Scripts\python.exe analysis\run_all.py
@@ -45,12 +47,13 @@ The dashboard needs only the small files in `app/data`. To rebuild every number,
 | `python tests\check_cleaning.py` | Every raw row is accounted for, copies agree, refunds find their order |
 | `python tests\check_margin.py` | Cities add up to the total, and all store costs are charged |
 | `python tests\reconcile.py` | 43 results match reference numbers worked out before the build |
-| `python tests\check_dashboard.py` | Dashboard filters match separate queries, and the data chat declines what it can't answer |
+| `python tests\check_dashboard.py` | Every page matches separate queries on the full data, changed experiments included, and the data chat declines what it can't answer |
+| `python tests\check_forecast_lab.py` | The forecast tests and scenarios, worked out a second way |
 
 ## What is where
 
 - `sql/` has the cleaning, margin and experiment queries, and one file per question in `sql/questions/`.
 - `analysis/` runs the queries, the statistics and the forecast, and writes the pages in `docs/`.
-- `app/` is the dashboard. "Ask the data" works without an API key. With `ANTHROPIC_API_KEY` in Streamlit secrets, Claude can also write read-only queries, with row, time and usage limits.
+- `app/` is the dashboard. `streamlit_app.py` puts the pages together, `bento.py` draws the first page, `bars.py` and `cards.py` draw Explore, `versions.py` recounts the experiment for the version a visitor picks, `ask.py` is the data chat, and `motion.py`, `navigation.py` and `opening.py` handle movement, the page bar and the opening. "Ask the data" works without an API key. With `ANTHROPIC_API_KEY` in Streamlit secrets, Claude can also write read-only queries, with row, time and usage limits.
 - `report/` has the PDFs and the script that builds them.
 - `.github/` has a small job that opens the dashboard every 6 hours until 31 January 2027, so it doesn't go to sleep.

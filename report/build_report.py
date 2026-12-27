@@ -1,4 +1,4 @@
-"""Build report.pdf and cfo_memo.pdf. Run analysis/run_all.py first.
+"""Build report.pdf, cfo_memo.pdf and report_with_memo.pdf. Run analysis/run_all.py first.
 
 Numbers come from the results. The few typed into the text are checked against the data
 first, so the build stops if one is wrong.
@@ -387,6 +387,11 @@ store-night in Mumbai and {even['Bengaluru']['needed']:.1f} in Bengaluru.</li>
 </div>"""
     to_pdf("report", "Should Zippto keep delivering at midnight?", report, needs_charts=True)
     to_pdf("cfo_memo", "CFO memo: night delivery", memo, needs_charts=False)
+    # Both in one file, for places that take a single link.
+    byline = "Arnav Chandarana, December 2026."
+    assert report.count(byline) == 1
+    both = report.replace(byline, byline + " The one-page CFO memo is the last page.") + f"<section>{memo}</section>"
+    to_pdf("report_with_memo", "Should Zippto keep delivering at midnight? Report and CFO memo", both, needs_charts=True)
 
 
 if __name__ == "__main__":

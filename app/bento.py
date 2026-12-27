@@ -120,6 +120,7 @@ STYLE = """
 .number {padding: 20px 22px; border-radius: 22px; background: #FFFFFF; box-shadow: var(--shadow); font-size: .84rem; line-height: 1.5; color: var(--quiet);}
 .number .big {font-size: 1.7rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; margin: 2px 0 6px; color: var(--ink);} .number .unit {font-size: .8rem; font-weight: 400; letter-spacing: 0; color: var(--quiet);}
 .next-weeks {display: flex; flex-direction: column; justify-content: space-between; gap: 10px;}
+.footnotes a, .footnotes a:visited {display: inline-block; margin: 10px 26px 0 0; font-weight: 600; color: var(--night) !important; text-decoration: none;} .footnotes a:hover {text-decoration: underline; text-underline-offset: 4px;}
 .footnotes {padding: 4px 8px 0; font-size: .84rem; line-height: 1.6; color: var(--quiet);}
 .st-key-readouts, .st-key-motion {position: absolute;}  /* take no room */
 
