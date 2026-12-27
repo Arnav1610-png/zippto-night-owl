@@ -329,14 +329,23 @@ The other methods put the four-week total between {min(f['others'].values()):,.0
 
 <section>
 <h2>How AI was used (M7)</h2>
-<p>I used Claude, an AI assistant, throughout this project. It wrote most of the SQL, Python and dashboard code, and drafted this report.
-I set the questions and the rules, and I make the final call on the recommendation.</p>
+<p>I directed this project and made the decisions in it. Claude, an AI assistant, wrote most of the SQL, Python and dashboard code
+and drafted this report.</p>
+<h3>What I decided</h3>
+<ul>
+<li><b>The recommendation.</b> Claude proposed the plan, and I made the final call.</li>
+<li><b>The stop rule.</b> I chose each city's own break-even over a flat 38 orders, which could have closed a city that covers its costs.</li>
+<li><b>The dashboard.</b> I directed it one part at a time, turned down designs that looked cluttered, and asked for the page where
+visitors change the experiment and compare it with ours.</li>
+<li><b>A harder test of the forecast.</b> I asked for more methods and scenarios. That work showed our first 95% range was too narrow, so it was widened.</li>
+</ul>
 <h3>How the work was checked</h3>
 <ul>
 <li>The main numbers were worked out before the build, then again from scratch. A script compares 43 of them, and all match.</li>
 <li>The cleaning was repeated with a second tool, pandas, and gave the same totals.</li>
 <li>Rules check that rows add up, cities add up to the total, and every refund finds its order.</li>
 <li>The dashboard's filters are checked against separate queries on the full data.</li>
+<li>I used the dashboard myself and reported what was wrong, such as two cities opening on top of each other.</li>
 </ul>
 <h3>One real mistake</h3>
 <p>Claude's first refund check matched refunds to orders by order ID, as the dataset's notes suggest. It matched 0 of 10,128

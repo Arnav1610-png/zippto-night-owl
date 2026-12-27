@@ -51,7 +51,7 @@ The methods and the rule for winning were fixed and committed before any new met
 
 The rule behind the first range was not wrong, but it learned from 10 overlapping tests. By luck they went well: the same rule gives a range this narrow in only 4% of histories. The new range leans down a little, because the last of the free-delivery effect is still fading.
 
-The new range is on page 9 of `report/report.pdf` (chart and table), on the forecast tile of the dashboard's first page, in `habit_and_forecast.md` and in `app/data/results.json`. The forecast itself did not change.
+The new range is in the report's forecast section (chart and table), on the forecast tile of the dashboard's first page, in `habit_and_forecast.md` and in `app/data/results.json`. The forecast itself did not change.
 
 ## The best scenario: our plan
 

@@ -89,5 +89,5 @@ What I asked, what came back, how we checked it, and real mistakes only.
 ## 27 December 2026: before submitting
 
 - **Asked:** go through everything, find the errors and fix them.
-- **Came back:** the report and the memo in one file, links from the dashboard to the report and the code, new screenshots, and this log brought up to date. No published number changed.
+- **Came back:** the report and the memo in one Google Doc, links from the dashboard to the report and the code, new screenshots, and this log brought up to date. The report's page about AI now also says what I decided. No published number changed.
 - **Checked by:** every script in `tests/`, reading the report and memo from start to finish, and using the live site signed out.

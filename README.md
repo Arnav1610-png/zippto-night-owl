@@ -10,7 +10,7 @@ My submission for India AI Open, Round 2, Data Analyst (Build).
 
 **Live dashboard:** https://zippto-midnight-arnav.streamlit.app (if it shows a sleep screen, press the button and wait about 30 seconds)
 
-**Read:** [report and CFO memo in one file](https://cdn.jsdelivr.net/gh/Arnav1610-png/zippto-night-owl@main/report/report_with_memo.pdf) · [report](report/report.pdf) · [CFO memo](report/cfo_memo.pdf) · [12 answers](docs/answer_table.md) · [data quality](docs/data_quality.md) · [unit economics](docs/unit_economics.md) · [experiment](docs/experiment.md) · [options](docs/decision.md) · [habit and forecast](docs/habit_and_forecast.md) · [forecast tests and scenarios](docs/forecast_lab.md) · [decisions](docs/decisions.md) · [AI log](docs/ai_log.md)
+**Read:** [report and CFO memo](https://docs.google.com/document/d/1IZf2_6v8RdqMBTtSGzV9Y94vkxJa1yQ5_ntfJvSyTKg/edit?usp=sharing) · [12 answers](docs/answer_table.md) · [data quality](docs/data_quality.md) · [unit economics](docs/unit_economics.md) · [experiment](docs/experiment.md) · [options](docs/decision.md) · [habit and forecast](docs/habit_and_forecast.md) · [forecast tests and scenarios](docs/forecast_lab.md) · [decisions](docs/decisions.md) · [AI log](docs/ai_log.md)
 
 ![The first page on a computer](docs/images/dashboard.png)
 
@@ -37,7 +37,7 @@ The dashboard needs only the small files in `app/data`. To rebuild every number,
 .venv\Scripts\python.exe report\build_report.py
 ```
 
-`build_report.py` needs Chrome or Edge to make the PDFs.
+`build_report.py` writes the report and the memo as PDFs in `report/`, and needs Chrome or Edge to do it.
 
 ## Check it
 
@@ -55,5 +55,5 @@ The dashboard needs only the small files in `app/data`. To rebuild every number,
 - `sql/` has the cleaning, margin and experiment queries, and one file per question in `sql/questions/`.
 - `analysis/` runs the queries, the statistics and the forecast, and writes the pages in `docs/`.
 - `app/` is the dashboard. `streamlit_app.py` puts the pages together, `bento.py` draws the first page, `bars.py` and `cards.py` draw Explore, `versions.py` recounts the experiment for the version a visitor picks, `ask.py` is the data chat, and `motion.py`, `navigation.py` and `opening.py` handle movement, the page bar and the opening. "Ask the data" works without an API key. With `ANTHROPIC_API_KEY` in Streamlit secrets, Claude can also write read-only queries, with row, time and usage limits.
-- `report/` has the PDFs and the script that builds them.
+- `report/` has the script that builds the report and the memo from the data. The finished version is the Google Doc linked above.
 - `.github/` has a small job that opens the dashboard every 6 hours until 31 January 2027, so it doesn't go to sleep.

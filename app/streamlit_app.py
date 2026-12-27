@@ -17,7 +17,7 @@ import versions
 from charts import rupees
 
 REPO = "https://github.com/Arnav1610-png/zippto-night-owl"
-REPORT = "https://cdn.jsdelivr.net/gh/Arnav1610-png/zippto-night-owl@main/report/report_with_memo.pdf"  # opens as a PDF; GitHub's own viewer can fail
+REPORT = "https://docs.google.com/document/d/1IZf2_6v8RdqMBTtSGzV9Y94vkxJa1yQ5_ntfJvSyTKg/edit?usp=sharing"
 AI_LIMIT_PER_VISIT = 5
 AI_LIMIT_TOTAL = 200  # until the app restarts, across all visitors
 

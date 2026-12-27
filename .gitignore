@@ -10,6 +10,9 @@ private/
 data/raw/
 ZIPPTO_BUILD_PROMPT_v2.md
 
+# Rebuilt by report/build_report.py. The published report is a Google Doc.
+report/*.pdf
+
 # Rebuilt by analysis/clean.py.
 data/*.duckdb*
 

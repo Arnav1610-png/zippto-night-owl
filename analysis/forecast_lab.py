@@ -578,7 +578,7 @@ def write_page(one, two, checks):
         *[f"| Exact range, {week} | " + " | ".join(span(simple["city"][1][c, w], simple["city"][2][c, w], num) for c in range(4)) + f" | {span(simple['total'][1][w], simple['total'][2][w], num)} |" for w, week in enumerate(WEEKS)],
         "| Exact range, 4 weeks added up | " + " | ".join(span(simple["city sum"][1][c], simple["city sum"][2][c], num) for c in range(4)) + f" | {span(simple['sum'][1], simple['sum'][2], num)} |", "",
         f"The rule behind the first range was not wrong, but it learned from 10 overlapping tests. By luck they went well: the same rule gives a range this narrow in only {100 * one['rule_this_narrow']:.0f}% of histories. The new range leans down a little, because the last of the free-delivery effect is still fading.", "",
-        "The new range is on page 9 of `report/report.pdf` (chart and table), on the forecast tile of the dashboard's first page, in `habit_and_forecast.md` and in `app/data/results.json`. The forecast itself did not change.", "",
+        "The new range is in the report's forecast section (chart and table), on the forecast tile of the dashboard's first page, in `habit_and_forecast.md` and in `app/data/results.json`. The forecast itself did not change.", "",
         "## The best scenario: our plan", "", "![Our plan](images/forecast_lab_plan.svg)", "",
         "Only Bengaluru and Mumbai stay open at night, and everyone pays Rs 25. 23 November to 20 December 2026. Orders are for an average week, and margin is for all 4 weeks, in lakh rupees after Rs 2,300 for each store and night.", "",
         "| City | Orders a week | Orders per store each night | Needed to pay for the store | Margin, Rs lakh |", "|---|---:|---:|---:|---:|",

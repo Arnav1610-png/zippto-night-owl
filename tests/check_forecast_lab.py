@@ -150,10 +150,12 @@ check("The forecast itself did not change", sum(published["forecast"]["forecast"
 habit = (ROOT / "docs" / "habit_and_forecast.md").read_text(encoding="utf-8")
 check("docs/habit_and_forecast.md shows it for all 4 weeks", habit.count("3,538 (3,330 to 3,680)") == 4 and "3,427" not in habit)
 try:
+    if not (ROOT / "report" / "report.pdf").exists():
+        raise FileNotFoundError
     report = subprocess.run(["pdftotext", "-layout", str(ROOT / "report" / "report.pdf"), "-"], capture_output=True, encoding="utf-8").stdout
     check("The report shows it, and the old one is gone", all(text in report for text in ("3,330 to 3,680", *(f"{low:,} to {high:,}" for low, high in ranges.values()))) and "3,427" not in report and "3,649" not in report)
 except FileNotFoundError:
-    print("SKIP  The report was not read: pdftotext is not installed")
+    print("SKIP  The report was not read: run report/build_report.py first, and install pdftotext")
 
 # ---------- 7. Same result every time, and nothing else was touched ----------
 before = [hashlib.sha256(file.read_bytes()).hexdigest() for file in OUTPUTS]
