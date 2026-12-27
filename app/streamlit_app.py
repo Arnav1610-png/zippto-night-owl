@@ -17,6 +17,7 @@ import versions
 from charts import rupees
 
 REPO = "https://github.com/Arnav1610-png/zippto-night-owl"
+REPORT = "https://cdn.jsdelivr.net/gh/Arnav1610-png/zippto-night-owl@main/report/report_with_memo.pdf"  # opens as a PDF; GitHub's own viewer can fail
 AI_LIMIT_PER_VISIT = 5
 AI_LIMIT_TOTAL = 200  # until the app restarts, across all visitors
 
@@ -156,7 +157,7 @@ def answer_page(r, night, day):
         bento.footnotes(
             "One square is one order at one store on one night, estimated from customers who always paid. Point at or tap a city to see its money, on the cost sheet's rule. "
             "Every result covers the same 8 weeks. We assume day orders stay the same if nights stop: they didn't fall when nights began, but no city has tested it."
-            f'<br><a href="{REPO}/blob/main/report/report_with_memo.pdf" target="_blank">Report and CFO memo</a><a href="{REPO}" target="_blank">Code and queries</a><a href="{REPO}/blob/main/docs/ai_log.md" target="_blank">How AI was used</a>')
+            f'<br><a href="{REPORT}" target="_blank">Report and CFO memo</a><a href="{REPO}" target="_blank">Code and queries</a><a href="{REPO}/blob/main/docs/ai_log.md" target="_blank">How AI was used</a>')
         navigation.onward("The answer")
     bento.bring_to_life()
 

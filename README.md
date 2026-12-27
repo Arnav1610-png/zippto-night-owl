@@ -10,7 +10,7 @@ My submission for India AI Open, Round 2, Data Analyst (Build).
 
 **Live dashboard:** https://zippto-midnight-arnav.streamlit.app (if it shows a sleep screen, press the button and wait about 30 seconds)
 
-**Read:** [report and CFO memo in one file](report/report_with_memo.pdf) · [report](report/report.pdf) · [CFO memo](report/cfo_memo.pdf) · [12 answers](docs/answer_table.md) · [data quality](docs/data_quality.md) · [unit economics](docs/unit_economics.md) · [experiment](docs/experiment.md) · [options](docs/decision.md) · [habit and forecast](docs/habit_and_forecast.md) · [forecast tests and scenarios](docs/forecast_lab.md) · [decisions](docs/decisions.md) · [AI log](docs/ai_log.md)
+**Read:** [report and CFO memo in one file](https://cdn.jsdelivr.net/gh/Arnav1610-png/zippto-night-owl@main/report/report_with_memo.pdf) · [report](report/report.pdf) · [CFO memo](report/cfo_memo.pdf) · [12 answers](docs/answer_table.md) · [data quality](docs/data_quality.md) · [unit economics](docs/unit_economics.md) · [experiment](docs/experiment.md) · [options](docs/decision.md) · [habit and forecast](docs/habit_and_forecast.md) · [forecast tests and scenarios](docs/forecast_lab.md) · [decisions](docs/decisions.md) · [AI log](docs/ai_log.md)
 
 ![The first page on a computer](docs/images/dashboard.png)
 
